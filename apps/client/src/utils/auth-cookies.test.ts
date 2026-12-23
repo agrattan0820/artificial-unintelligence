@@ -4,6 +4,7 @@ import {
   getAuthCookies,
   getHostOnlyAuthCookieClearHeaders,
   readCallbackUrlCookie,
+  serializeSessionCookie,
 } from "./auth-cookies";
 
 describe("getAuthCookies", () => {
@@ -80,6 +81,14 @@ describe("getHostOnlyAuthCookieClearHeaders", () => {
       ]),
     );
     expect(headers.every((header) => !header.includes("Domain="))).toBe(true);
+    expect(
+      headers.some((header) => header.startsWith("next-auth.session-token=")),
+    ).toBe(false);
+    expect(
+      headers.some((header) =>
+        header.startsWith("__Secure-next-auth.session-token="),
+      ),
+    ).toBe(false);
   });
 
   test("does not emit clear headers when cookies stay host-only", () => {
@@ -89,6 +98,30 @@ describe("getHostOnlyAuthCookieClearHeaders", () => {
         sessionCookieDomain: "",
       }),
     ).toEqual([]);
+  });
+});
+
+describe("serializeSessionCookie", () => {
+  test("keeps the E2E session cookie host-only when no shared domain is configured", () => {
+    expect(
+      serializeSessionCookie("e2e-session-token", {
+        nodeEnv: "development",
+        sessionCookieDomain: "",
+      }),
+    ).toBe(
+      "next-auth.session-token=e2e-session-token; Path=/; HttpOnly; SameSite=lax",
+    );
+  });
+
+  test("applies the shared session cookie domain when configured", () => {
+    expect(
+      serializeSessionCookie("e2e-session-token", {
+        nodeEnv: "production",
+        sessionCookieDomain: ".example.test",
+      }),
+    ).toBe(
+      "__Secure-next-auth.session-token=e2e-session-token; Path=/; HttpOnly; SameSite=lax; Secure; Domain=.example.test",
+    );
   });
 });
 

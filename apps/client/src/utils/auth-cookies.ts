@@ -121,6 +121,32 @@ export function getCallbackUrlCookieNames(
   return names;
 }
 
+export function serializeSessionCookie(
+  sessionToken: string,
+  options: {
+    nodeEnv?: string;
+    sessionCookieDomain?: string;
+  } = {},
+): string {
+  const sessionCookie = getAuthCookies(options).sessionToken;
+  const parts = [
+    `${sessionCookie.name}=${sessionToken}`,
+    `Path=${sessionCookie.options.path ?? "/"}`,
+    "HttpOnly",
+    `SameSite=${sessionCookie.options.sameSite ?? "lax"}`,
+  ];
+
+  if (sessionCookie.options.secure) {
+    parts.push("Secure");
+  }
+
+  if (sessionCookie.options.domain) {
+    parts.push(`Domain=${sessionCookie.options.domain}`);
+  }
+
+  return parts.join("; ");
+}
+
 export function readCallbackUrlCookie(
   cookies: Record<string, unknown> | undefined,
   options: {
@@ -143,13 +169,11 @@ export function readCallbackUrlCookie(
 }
 
 const HOST_ONLY_AUTH_COOKIE_NAMES = [
-  "next-auth.session-token",
   "next-auth.callback-url",
   "next-auth.csrf-token",
   "next-auth.pkce.code_verifier",
   "next-auth.state",
   "next-auth.nonce",
-  "__Secure-next-auth.session-token",
   "__Secure-next-auth.callback-url",
   "__Secure-next-auth.csrf-token",
   "__Secure-next-auth.pkce.code_verifier",
@@ -159,9 +183,9 @@ const HOST_ONLY_AUTH_COOKIE_NAMES = [
 ] as const;
 
 /**
- * Expire leftover host-only NextAuth cookies after SESSION_COOKIE_DOMAIN is
- * introduced. Browsers treat host-only and Domain cookies as distinct, so both
- * can be sent and the stale value may be read first.
+ * Expire leftover host-only OAuth cookies after SESSION_COOKIE_DOMAIN is
+ * introduced. Session cookies keep their original names, so they are not
+ * cleared here: E2E test-login and existing sessions still rely on them.
  */
 export function getHostOnlyAuthCookieClearHeaders(
   options: {
