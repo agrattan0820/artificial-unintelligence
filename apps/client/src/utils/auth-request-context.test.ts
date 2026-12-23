@@ -11,7 +11,7 @@ describe("getOAuthCallbackErrorContext", () => {
         referer: "https://accounts.google.com/o/oauth2/auth",
       },
       cookies: {
-        "__Secure-next-auth.state": "synthetic-state",
+        "__Secure-next-auth.state.shared": "synthetic-state",
       },
     });
 

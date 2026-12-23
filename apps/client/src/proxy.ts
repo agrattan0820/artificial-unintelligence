@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+import { getHostOnlyAuthCookieClearHeaders } from "@ai/utils/auth-cookies";
 import { getCanonicalRedirectUrl } from "@ai/utils/canonical-host";
+
+function withHostOnlyAuthCookieClears(response: NextResponse) {
+  for (const cookie of getHostOnlyAuthCookieClearHeaders()) {
+    response.headers.append("Set-Cookie", cookie);
+  }
+
+  return response;
+}
 
 export function proxy(request: NextRequest) {
   const redirectUrl = getCanonicalRedirectUrl({
@@ -10,13 +19,15 @@ export function proxy(request: NextRequest) {
   });
 
   if (redirectUrl) {
-    return new NextResponse(null, {
-      status: 308,
-      headers: { Location: redirectUrl },
-    });
+    return withHostOnlyAuthCookieClears(
+      new NextResponse(null, {
+        status: 308,
+        headers: { Location: redirectUrl },
+      }),
+    );
   }
 
-  return NextResponse.next();
+  return withHostOnlyAuthCookieClears(NextResponse.next());
 }
 
 export const config = {

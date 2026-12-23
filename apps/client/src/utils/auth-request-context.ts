@@ -11,12 +11,21 @@ type RequestLike = {
   cookies?: CookieStore;
 };
 
-const STATE_COOKIE_NAMES = ["__Secure-next-auth.state", "next-auth.state"];
+const STATE_COOKIE_NAMES = [
+  "__Secure-next-auth.state.shared",
+  "next-auth.state.shared",
+  "__Secure-next-auth.state",
+  "next-auth.state",
+];
 const PKCE_COOKIE_NAMES = [
+  "__Secure-next-auth.pkce.code_verifier.shared",
+  "next-auth.pkce.code_verifier.shared",
   "__Secure-next-auth.pkce.code_verifier",
   "next-auth.pkce.code_verifier",
 ];
 const CALLBACK_COOKIE_NAMES = [
+  "__Secure-next-auth.callback-url.shared",
+  "next-auth.callback-url.shared",
   "__Secure-next-auth.callback-url",
   "next-auth.callback-url",
 ];

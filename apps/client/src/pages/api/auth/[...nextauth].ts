@@ -4,7 +4,7 @@ import GoogleProvider from "next-auth/providers/google";
 import { db } from "database";
 import { myDrizzleAdapter } from "@ai/components/my-drizzle-adapter";
 import { captureMessage } from "@sentry/nextjs";
-import { getAuthCookies } from "@ai/utils/auth-cookies";
+import { getAuthCookies, readCallbackUrlCookie } from "@ai/utils/auth-cookies";
 import { createNextAuthLogger } from "@ai/utils/nextauth-logger";
 
 export const authOptions = (
@@ -17,19 +17,13 @@ export const authOptions = (
         clientId: process.env.GOOGLE_CLIENT_ID ?? "",
         clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
         profile(profile) {
-          const cookieNickname =
+          const callbackUrlCookie =
             req && "cookies" in req && typeof req.cookies === "object"
-              ? typeof req.cookies["next-auth.callback-url"] === "string"
-                ? (new URL(
-                    req.cookies["next-auth.callback-url"],
-                  ).searchParams.get("nickname") ?? "")
-                : typeof req.cookies["__Secure-next-auth.callback-url"] ===
-                    "string"
-                  ? (new URL(
-                      req.cookies["__Secure-next-auth.callback-url"],
-                    ).searchParams.get("nickname") ?? "")
-                  : ""
-              : "";
+              ? readCallbackUrlCookie(req.cookies)
+              : undefined;
+          const cookieNickname = callbackUrlCookie
+            ? (new URL(callbackUrlCookie).searchParams.get("nickname") ?? "")
+            : "";
 
           if (!cookieNickname) {
             captureMessage(

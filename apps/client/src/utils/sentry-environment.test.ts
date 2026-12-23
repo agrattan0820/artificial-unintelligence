@@ -68,4 +68,36 @@ describe("client Sentry environment gating", () => {
       environment: "staging",
     });
   });
+
+  test("honors browser-visible NEXT_PUBLIC_ Sentry flags", () => {
+    expect(
+      getSentryInitOptions({
+        NEXT_PUBLIC_SENTRY_ENABLED: "false",
+        NEXT_PUBLIC_VERCEL_ENV: "production",
+        NODE_ENV: "production",
+      }),
+    ).toEqual({
+      enabled: false,
+      environment: "vercel-production",
+    });
+
+    expect(
+      getSentryInitOptions({
+        NEXT_PUBLIC_SENTRY_ENABLED: "true",
+        NEXT_PUBLIC_SENTRY_ENVIRONMENT: "staging",
+        NODE_ENV: "development",
+      }),
+    ).toEqual({
+      enabled: true,
+      environment: "staging",
+    });
+
+    expect(
+      isSentryEnabled({
+        NEXT_PUBLIC_E2E_TESTING: "true",
+        NEXT_PUBLIC_VERCEL_ENV: "production",
+        NODE_ENV: "production",
+      }),
+    ).toBe(false);
+  });
 });
