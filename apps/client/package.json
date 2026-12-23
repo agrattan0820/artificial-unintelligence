@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "prettier . --check --experimental-cli && eslint .",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -41,14 +42,18 @@
     "xstate": "^5.33.3"
   },
   "devDependencies": {
+    "@jest/globals": "^30.5.2",
     "@playwright/test": "^1.64.1",
     "@tailwindcss/typography": "^0.5.20",
+    "@types/jest": "^30.0.0",
     "@types/node": "^25.9.9",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-custom": "workspace:*",
+    "jest": "^30.5.2",
     "prettier": "^3.9.10",
+    "ts-jest": "^29.4.15",
     "prettier-plugin-tailwindcss": "^0.7.4",
     "tsconfig": "workspace:*"
   },

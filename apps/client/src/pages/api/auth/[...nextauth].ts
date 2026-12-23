@@ -3,7 +3,9 @@ import NextAuth, { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import { db } from "database";
 import { myDrizzleAdapter } from "@ai/components/my-drizzle-adapter";
-import { captureMessage, captureException } from "@sentry/nextjs";
+import { captureMessage } from "@sentry/nextjs";
+import { getAuthCookies } from "@ai/utils/auth-cookies";
+import { createNextAuthLogger } from "@ai/utils/nextauth-logger";
 
 export const authOptions = (
   req?: NextApiRequest | Request,
@@ -60,26 +62,8 @@ export const authOptions = (
         return session;
       },
     },
-    logger: {
-      error(code, metadata) {
-        captureException(metadata, { tags: { code } });
-      },
-    },
-    cookies: {
-      sessionToken: {
-        name:
-          process.env.NODE_ENV === "production"
-            ? "__Secure-next-auth.session-token"
-            : "next-auth.session-token",
-        options: {
-          httpOnly: true,
-          sameSite: "lax",
-          path: "/",
-          secure: process.env.NODE_ENV === "production",
-          domain: process.env.SESSION_COOKIE_DOMAIN,
-        },
-      },
-    },
+    logger: createNextAuthLogger(req),
+    cookies: getAuthCookies(),
   };
 };
 

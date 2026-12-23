@@ -26,6 +26,8 @@ export default async function AuthErrorPage({
   return (
     <ErrorScreen
       details={errorDetails[error ?? "Default"] ?? errorDetails.Default}
+      actionHref="/"
+      actionLabel="Try signing in again"
     />
   );
 }

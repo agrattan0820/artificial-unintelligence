@@ -23,7 +23,17 @@
         "NODE_ENV",
         "APP_URL",
         "NEXT_RUNTIME",
-        "SENTRY_AUTH_TOKEN"
+        "NEXTAUTH_URL",
+        "SENTRY_AUTH_TOKEN",
+        "SENTRY_ENABLED",
+        "SENTRY_ENVIRONMENT",
+        "NEXT_PUBLIC_SENTRY_ENABLED",
+        "NEXT_PUBLIC_SENTRY_ENVIRONMENT",
+        "VERCEL_ENV",
+        "NEXT_PUBLIC_VERCEL_ENV",
+        "RAILWAY_ENVIRONMENT",
+        "RAILWAY_ENVIRONMENT_NAME",
+        "RAILWAY_PROJECT_ID"
       ],
       "dependsOn": [
         "^build"
