@@ -38,21 +38,21 @@
     "@types/morgan": "^1.9.10",
     "@types/node": "^25.9.9",
     "cross-env": "^10.1.0",
-    "esbuild": "^0.27.7",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-custom": "workspace:*",
     "jest": "^30.5.2",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.3",
     "ts-jest": "^29.4.15",
     "tsconfig": "workspace:*",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "5.9.3"
   },
   "engines": {
     "node": "24.14.1"
   },
   "optionalDependencies": {
-    "bufferutil": "^4.1.0",
-    "utf-8-validate": "^6.0.6"
+    "bufferutil": "^4.2.0",
+    "utf-8-validate": "^6.1.0"
   }
 }

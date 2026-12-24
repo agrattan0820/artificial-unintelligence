@@ -13,14 +13,14 @@
   },
   "dependencies": {
     "@sentry/nextjs": "^10.76.2",
-    "@tanstack/react-query": "^5.104.5",
+    "@tanstack/react-query": "^5.108.9",
     "@vercel/analytics": "^1.6.1",
     "@xstate/react": "^6.1.0",
     "clsx": "^2.1.1",
     "database": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "framer-motion": "^12.43.0",
-    "next": "^16.4.3",
+    "next": "^16.5.3",
     "next-auth": "^4.24.15",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -28,31 +28,31 @@
     "react-icons": "^5.7.0",
     "server-only": "^0.0.1",
     "socket.io-client": "^4.8.4",
-    "tailwind-merge": "^3.7.0",
-    "tailwindcss": "^4.3.3",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
     "typescript": "5.9.3",
     "use-sound": "^5.0.0",
-    "xstate": "^5.33.3"
+    "xstate": "^5.33.5"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1",
-    "@tailwindcss/postcss": "^4.3.3",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/typography": "^0.5.20",
     "@types/node": "^25.9.9",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-custom": "workspace:*",
     "postcss": "8.5.35",
-    "prettier": "^3.9.10",
-    "prettier-plugin-tailwindcss": "^0.7.4",
+    "prettier": "^3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.1",
     "tsconfig": "workspace:*"
   },
   "engines": {
     "node": "24.14.1"
   },
   "optionalDependencies": {
-    "bufferutil": "^4.1.0",
-    "utf-8-validate": "^6.0.6"
+    "bufferutil": "^4.2.0",
+    "utf-8-validate": "^6.1.0"
   }
 }
