@@ -2,6 +2,7 @@
 set -euo pipefail
 
 [ ! -d '/agent/repos/artificial-unintelligence' ] || cd '/agent/repos/artificial-unintelligence' || exit $?
+REPO_ROOT="$(pwd)"
 
 sudo service postgresql start
 sudo service redis-server start
@@ -16,14 +17,32 @@ fi
 
 bash .cursor/write-local-env.sh
 
-# migrate.ts currently logs failures without a non-zero exit, so confirm tables exist.
-pnpm --filter database db:migrate:run
-PGPASSWORD=ubuntu psql -h localhost -U ubuntu -d artificial_unintelligence -tAc "SELECT 1 FROM information_schema.tables WHERE table_name='users'" | grep -q 1
+# migrate/seed read packages/database/.env; keep health checks on that same URL.
+set -a
+# shellcheck disable=SC1091
+source packages/database/.env
+set +a
+DB_URL="${POSTGRES_URL:-${DATABASE_URL:-}}"
+if [ -z "${DB_URL}" ]; then
+  echo "packages/database/.env is missing DATABASE_URL/POSTGRES_URL" >&2
+  exit 1
+fi
 
-question_count="$(PGPASSWORD=ubuntu psql -h localhost -U ubuntu -d artificial_unintelligence -tAc 'SELECT count(*) FROM questions')"
+# migrate.ts exits 0 on some failures and can hang after a connected error.
+if ! timeout 60 pnpm --filter database db:migrate:run; then
+  echo "Database migration failed or timed out" >&2
+  exit 1
+fi
+psql "${DB_URL}" -tAc "SELECT 1 FROM information_schema.tables WHERE table_name='users'" | grep -q 1
+
+question_count="$(psql "${DB_URL}" -tAc 'SELECT count(*) FROM questions')"
 if [ "${question_count}" = "0" ]; then
   pnpm --filter database db:seed
 fi
+
+# Refresh gitignored build output before launching apps that import "database".
+# tsx --watch may restart the API when dist changes, so wait for ping again later.
+pnpm --filter database build
 
 start_tmux() {
   local name="$1"
@@ -34,11 +53,13 @@ start_tmux() {
   tmux new-session -d -s "$name" "$command"
 }
 
-start_tmux au-server "cd /agent/repos/artificial-unintelligence/apps/server && E2E_TESTING=true pnpm run dev 2>&1 | tee /tmp/au-server.log"
+start_server() {
+  start_tmux au-server "cd '${REPO_ROOT}/apps/server' && E2E_TESTING=true pnpm run dev 2>&1 | tee /tmp/au-server.log"
+}
 
 # Next.js may exit once to print an upgrade reminder; retry so the client stays up.
 start_client() {
-  start_tmux au-client "cd /agent/repos/artificial-unintelligence/apps/client && E2E_TESTING=true pnpm run dev 2>&1 | tee /tmp/au-client.log"
+  start_tmux au-client "cd '${REPO_ROOT}/apps/client' && E2E_TESTING=true pnpm run dev 2>&1 | tee /tmp/au-client.log"
 }
 
 wait_for_http() {
@@ -54,12 +75,24 @@ wait_for_http() {
   return 1
 }
 
+if ! curl -sf -o /dev/null http://localhost:8080/ping; then
+  tmux kill-session -t au-server 2>/dev/null || true
+  start_server
+fi
+
 if ! wait_for_http http://localhost:8080/ping 30; then
   echo "API server did not become ready" >&2
   exit 1
 fi
 
+# Database rebuild can restart a watched API process.
+if ! wait_for_http http://localhost:8080/ping 30; then
+  echo "API server did not recover after the database package build" >&2
+  exit 1
+fi
+
 if ! curl -sf -o /dev/null http://localhost:3000; then
+  tmux kill-session -t au-client 2>/dev/null || true
   start_client
   if ! wait_for_http http://localhost:3000 15; then
     tmux kill-session -t au-client 2>/dev/null || true
