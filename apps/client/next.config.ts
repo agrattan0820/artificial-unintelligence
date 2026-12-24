@@ -12,7 +12,8 @@ const nextConfig: NextConfig = {
       process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ??
       process.env.SENTRY_ENVIRONMENT ??
       "",
-    NEXT_PUBLIC_E2E_TESTING: process.env.E2E_TESTING ?? "",
+    NEXT_PUBLIC_E2E_TESTING:
+      process.env.NEXT_PUBLIC_E2E_TESTING ?? process.env.E2E_TESTING ?? "",
   },
   redirects() {
     return [
