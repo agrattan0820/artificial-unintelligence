@@ -5,5 +5,8 @@ export default defineConfig({
     environment: "node",
     include: ["src/tests/**/*.test.ts"],
     exclude: ["dist/**", "node_modules/**"],
+    pool: "threads",
+    isolate: false,
+    fileParallelism: false,
   },
 });
