@@ -52,7 +52,7 @@ pnpm test
 ```bash
 pnpm --filter client dev       # Next.js dev server (port 3000)
 pnpm --filter client build     # Production build
-pnpm --filter client lint      # Prettier check + ESLint (--max-warnings 0)
+pnpm --filter client lint      # next typegen + Prettier check + ESLint (--max-warnings 0)
 pnpm --filter client typecheck # next typegen && tsc --noEmit
 pnpm --filter client test:e2e  # Playwright E2E tests
 ```

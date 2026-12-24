@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "prettier . --check --experimental-cli && eslint . --max-warnings 0",
+    "lint": "next typegen && prettier . --check --experimental-cli && eslint . --max-warnings 0",
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test"
   },
