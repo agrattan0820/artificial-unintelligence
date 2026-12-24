@@ -76,10 +76,6 @@ export async function replicateAIController(
 
     const replicateAIImages = await getReplicateAIImages({ prompt });
 
-    if (!replicateAIImages) {
-      throw new Error("Failed to generate images");
-    }
-
     res.status(200).send({ result: replicateAIImages });
   } catch (error) {
     next(error);
@@ -99,13 +95,6 @@ export async function getFaceOffsController(
       gameId,
       round,
     });
-
-    if (!faceOffGenerations) {
-      res.status(404).send({
-        error: `Generations with gameId of ${gameId} and round of ${round} were not found`,
-      });
-      return;
-    }
 
     const faceOffs = mapGenerationsByQuestion({
       faceOffGenerations,

@@ -1,7 +1,7 @@
 import type { Server, Socket } from "socket.io";
 
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
-import { handleSocketError } from "../utils";
+import { getSocketHandshakeAuth, handleSocketError } from "../utils";
 import { getGameInfo } from "../services/game.service";
 import {
   getFaceOffGenerations,
@@ -15,7 +15,7 @@ import {
 } from "../services/vote.service";
 
 export function voteSocketHandlers(
-  io: Server<ClientToServerEvents, ServerToClientEvents>,
+  _io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
   socket.on("voteSubmitted", async (data) => {
@@ -74,7 +74,11 @@ export function voteSocketHandlers(
       }
     } catch (error) {
       if (error instanceof Error)
-        handleSocketError(error, socket, socket.handshake.auth.roomCode);
+        handleSocketError(
+          error,
+          socket,
+          getSocketHandshakeAuth(socket).roomCode,
+        );
     }
   });
 }

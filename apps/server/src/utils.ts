@@ -11,12 +11,24 @@ export function getRandomInt(min: number, max: number) {
 export function shuffleArray<T>(arr: T[]) {
   for (let i = 0; i < arr.length - 2; i++) {
     const randNum = getRandomInt(i, arr.length);
-    const temp = arr[i];
-    arr[i] = arr[randNum];
-    arr[randNum] = temp;
+    const current = arr[i];
+    const swap = arr[randNum];
+    if (current === undefined || swap === undefined) {
+      throw new Error("Shuffle index out of bounds");
+    }
+    arr[i] = swap;
+    arr[randNum] = current;
   }
 
   return arr;
+}
+
+export function requireFirst<T>(rows: readonly T[], message: string): T {
+  const row = rows[0];
+  if (row === undefined) {
+    throw new Error(message);
+  }
+  return row;
 }
 
 export function handleSocketError(
@@ -34,11 +46,80 @@ export function parseCookie(cookieHeader: string) {
   return cookieHeader
     .split(";")
     .map((v) => v.split("="))
-    .reduce(
-      (acc, v) => {
-        acc[decodeURIComponent(v[0].trim())] = decodeURIComponent(v[1].trim());
+    .reduce<Record<string, string>>((acc, v) => {
+      const key = v[0];
+      const value = v[1];
+      if (key === undefined || value === undefined) {
         return acc;
-      },
-      {} as Record<string, string>,
-    );
+      }
+      acc[decodeURIComponent(key.trim())] = decodeURIComponent(value.trim());
+      return acc;
+    }, {});
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+export function getSocketHandshakeAuth(
+  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
+) {
+  const auth: unknown = socket.handshake.auth;
+  if (!isRecord(auth)) {
+    return {};
+  }
+
+  return {
+    userId: typeof auth.userId === "string" ? auth.userId : undefined,
+    roomCode: typeof auth.roomCode === "string" ? auth.roomCode : undefined,
+    gameId: typeof auth.gameId === "string" ? auth.gameId : undefined,
+  };
+}
+
+export function getCookieValue(
+  cookies: unknown,
+  name: string,
+): string | undefined {
+  if (!isRecord(cookies)) {
+    return undefined;
+  }
+
+  const value = cookies[name];
+  return typeof value === "string" ? value : undefined;
+}
+
+function parseJson(value: string): unknown {
+  return JSON.parse(value) as unknown;
+}
+
+export function getGameStateValue(state: string): string {
+  if (state === "START_GAME") {
+    return state;
+  }
+
+  const parsed = parseJson(state);
+  if (!isRecord(parsed) || typeof parsed.value !== "string") {
+    throw new Error("Invalid game state payload");
+  }
+
+  return parsed.value;
+}
+
+export function parseCachedGameState(cacheValue: string): {
+  state: string;
+  round: number;
+} {
+  const parsed = parseJson(cacheValue);
+  if (
+    !isRecord(parsed) ||
+    typeof parsed.state !== "string" ||
+    typeof parsed.round !== "number"
+  ) {
+    throw new Error("Invalid cached game state");
+  }
+
+  return {
+    state: parsed.state,
+    round: parsed.round,
+  };
 }

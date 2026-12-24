@@ -9,20 +9,18 @@ import {
   users,
 } from "database";
 import { and, eq } from "drizzle-orm";
+import { requireFirst } from "../utils";
 
 export async function createRoom({ hostId }: { hostId: string }) {
-  let validRoomCode = false;
-
   let roomCode = crypto.randomBytes(4).toString("hex");
 
-  while (!validRoomCode) {
+  for (;;) {
     const doesRoomCodeExist = await db
       .select()
       .from(rooms)
       .where(eq(rooms.code, roomCode));
 
     if (doesRoomCodeExist.length === 0) {
-      validRoomCode = true;
       break;
     }
 
@@ -35,7 +33,7 @@ export async function createRoom({ hostId }: { hostId: string }) {
   };
   const createRoom = await db.insert(rooms).values(newRoom).returning();
 
-  return createRoom[0];
+  return requireFirst(createRoom, "Failed to create room");
 }
 
 export async function joinRoom({
@@ -78,7 +76,8 @@ export async function leaveRoom({
 export async function getRoom({ code }: { code: string }) {
   const room = await db.select().from(rooms).where(eq(rooms.code, code));
 
-  if (room.length === 0) {
+  const currentRoom = room[0];
+  if (!currentRoom) {
     return null;
   }
 
@@ -97,7 +96,7 @@ export async function getRoom({ code }: { code: string }) {
     .where(eq(usersToRooms.roomCode, code))) as User[];
 
   return {
-    ...room[0],
+    ...currentRoom,
     players,
   };
 }

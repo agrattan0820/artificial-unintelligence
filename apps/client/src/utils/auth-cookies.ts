@@ -1,7 +1,28 @@
-import type { CookieOption, CookiesOptions } from "next-auth";
-
 const FIFTEEN_MINUTES_IN_SECONDS = 60 * 15;
 const SHARED_DOMAIN_COOKIE_SUFFIX = ".shared";
+
+type AuthCookieOptions = {
+  httpOnly?: boolean;
+  sameSite?: "lax";
+  path?: string;
+  secure?: boolean;
+  domain?: string;
+  maxAge?: number;
+};
+
+type AuthCookie = {
+  name: string;
+  options: AuthCookieOptions;
+};
+
+type AuthCookies = {
+  sessionToken: AuthCookie;
+  callbackUrl: AuthCookie;
+  csrfToken: AuthCookie;
+  pkceCodeVerifier: AuthCookie;
+  state: AuthCookie;
+  nonce: AuthCookie;
+};
 
 export function shouldUseSecureAuthCookies(
   nodeEnv: string | undefined = process.env.NODE_ENV,
@@ -19,7 +40,7 @@ export function getSessionCookieDomain(
 function sharedCookieOptions(
   useSecureCookies: boolean,
   domain: string | undefined,
-): CookieOption["options"] {
+): AuthCookieOptions {
   return {
     httpOnly: true,
     sameSite: "lax",
@@ -50,7 +71,7 @@ export function getAuthCookies(
     nodeEnv?: string;
     sessionCookieDomain?: string;
   } = {},
-): CookiesOptions {
+): AuthCookies {
   const useSecureCookies = shouldUseSecureAuthCookies(options.nodeEnv);
   const domain = getSessionCookieDomain(options.sessionCookieDomain);
   const sharedOptions = sharedCookieOptions(useSecureCookies, domain);

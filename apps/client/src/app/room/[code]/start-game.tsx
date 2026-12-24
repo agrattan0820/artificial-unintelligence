@@ -38,7 +38,9 @@ const StartGame = ({
 
   useEffect(() => {
     if (copying) {
-      const timer = setTimeout(() => setCopying(false), 2000);
+      const timer = setTimeout(() => {
+        setCopying(false);
+      }, 2000);
       return () => {
         clearTimeout(timer);
       };
@@ -48,20 +50,17 @@ const StartGame = ({
   return (
     <>
       <div className="mt-8 flex flex-col items-center justify-center gap-x-2 gap-y-4 sm:flex-row">
-        {isMounted &&
-          players.length > 2 &&
-          session &&
-          session.user.id == hostId && (
-            <Button onClick={onStartGame} className="flex items-center gap-2">
-              {loading ? (
-                <Ellipsis />
-              ) : (
-                <>
-                  Start Game <FiPlay />
-                </>
-              )}
-            </Button>
-          )}
+        {isMounted && players.length > 2 && session.user.id === hostId && (
+          <Button onClick={onStartGame} className="flex items-center gap-2">
+            {loading ? (
+              <Ellipsis />
+            ) : (
+              <>
+                Start Game <FiPlay />
+              </>
+            )}
+          </Button>
+        )}
         <SecondaryButton
           onClick={onClick}
           className="flex items-center gap-2"
@@ -75,13 +74,11 @@ const StartGame = ({
         {!isMounted ? (
           <Ellipsis />
         ) : players.length <= 2 ? (
-          `Need ${3 - players.length} more player${
+          `Need ${String(3 - players.length)} more player${
             3 - players.length !== 1 ? "s" : ""
           } to start a game`
         ) : (
-          session &&
-          session.user.id !== hostId &&
-          "Waiting on host to start game..."
+          session.user.id !== hostId && "Waiting on host to start game..."
         )}
       </p>
     </>

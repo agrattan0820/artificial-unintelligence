@@ -38,7 +38,7 @@ export default function SocketProvider({
       roomCode: params?.code ?? "",
       gameId: params?.gameId ?? "",
     };
-    if (session?.user?.id) {
+    if (session.user.id) {
       socket.connect();
     }
     socket.on("connect_error", socketConnectError);
@@ -51,7 +51,7 @@ export default function SocketProvider({
       socket.off("error", socketError);
       socket.disconnect();
     };
-  }, [params?.code, params?.gameId, session?.user?.id]);
+  }, [params?.code, params?.gameId, session.user.id]);
 
   return (
     <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>

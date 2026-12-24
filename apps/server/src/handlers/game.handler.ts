@@ -8,11 +8,16 @@ import {
 import { assignQuestionsToPlayers } from "../services/question.service";
 import { getRoom } from "../services/room.service";
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
-import { handleSocketError } from "../utils";
+import {
+  getGameStateValue,
+  getSocketHandshakeAuth,
+  handleSocketError,
+  parseCachedGameState,
+} from "../utils";
 import redis from "../redis";
 
 export function gameSocketHandlers(
-  io: Server<ClientToServerEvents, ServerToClientEvents>,
+  _io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
   socket.on("initiateGame", async (code) => {
@@ -20,14 +25,14 @@ export function gameSocketHandlers(
       const newGame = await createGame({ code });
 
       await redis.set(
-        `GAME_${newGame.id}`,
+        `GAME_${String(newGame.id)}`,
         JSON.stringify({
           state: newGame.state,
           round: newGame.round,
         }),
       );
 
-      await redis.expire(`GAME_${newGame.id}`, 3600); // expire in 1 hour
+      await redis.expire(`GAME_${String(newGame.id)}`, 3600); // expire in 1 hour
 
       const roomInfo = await getRoom({ code });
 
@@ -39,12 +44,12 @@ export function gameSocketHandlers(
 
       await addUsersToGame({
         gameId: newGame.id,
-        players: roomInfo?.players,
+        players: roomInfo.players,
       });
 
       await assignQuestionsToPlayers({
         gameId: newGame.id,
-        players: roomInfo?.players,
+        players: roomInfo.players,
       });
 
       socket.emit("startGame", newGame.id); // `socket.in` which is supposed to send to members including the sender is not working as expected, using two emits as a workaround
@@ -61,14 +66,14 @@ export function gameSocketHandlers(
       console.log("[PLAY ANOTHER GAME]", newGame);
 
       await redis.set(
-        `GAME_${newGame.id}`,
+        `GAME_${String(newGame.id)}`,
         JSON.stringify({
           state: newGame.state,
           round: newGame.round,
         }),
       );
 
-      await redis.expire(`GAME_${newGame.id}`, 3600); // expire in 1 hour
+      await redis.expire(`GAME_${String(newGame.id)}`, 3600); // expire in 1 hour
 
       const roomInfo = await getRoom({ code });
 
@@ -80,12 +85,12 @@ export function gameSocketHandlers(
 
       await addUsersToGame({
         gameId: newGame.id,
-        players: roomInfo?.players,
+        players: roomInfo.players,
       });
 
       await assignQuestionsToPlayers({
         gameId: newGame.id,
-        players: roomInfo?.players,
+        players: roomInfo.players,
       });
 
       socket.emit("playAnotherGame", newGame.id);
@@ -96,24 +101,19 @@ export function gameSocketHandlers(
   });
 
   socket.on("clientEvent", async ({ state, gameId, round, completedAt }) => {
+    const { roomCode } = getSocketHandshakeAuth(socket);
+
     try {
       let gameStateValue: string | null = null;
 
-      const cacheValue = await redis.get(`GAME_${gameId}`);
+      const cacheValue = await redis.get(`GAME_${String(gameId)}`);
 
       if (cacheValue) {
-        const parsedGameState: { state: string; round: number } =
-          JSON.parse(cacheValue);
-
-        if (parsedGameState.state !== "START_GAME") {
-          gameStateValue = JSON.parse(parsedGameState.state).value;
-        } else {
-          gameStateValue = parsedGameState.state;
-        }
+        const parsedGameState = parseCachedGameState(cacheValue);
+        gameStateValue = getGameStateValue(parsedGameState.state);
       }
 
-      const clientStateValue =
-        state !== "START_GAME" ? JSON.parse(state).value : state;
+      const clientStateValue = getGameStateValue(state);
 
       if (gameStateValue !== clientStateValue) {
         await updateGame({
@@ -124,22 +124,21 @@ export function gameSocketHandlers(
         });
 
         if (completedAt && cacheValue) {
-          await redis.del(`GAME_${gameId}`);
+          await redis.del(`GAME_${String(gameId)}`);
         } else {
           await redis.set(
-            `GAME_${gameId}`,
+            `GAME_${String(gameId)}`,
             JSON.stringify({
               state,
               round,
             }),
           );
 
-          await redis.expire(`GAME_${gameId}`, 3600); // expire in 1 hour
+          await redis.expire(`GAME_${String(gameId)}`, 3600); // expire in 1 hour
         }
       }
     } catch (error) {
-      if (error instanceof Error)
-        handleSocketError(error, socket, socket.handshake.auth.roomCode);
+      if (error instanceof Error) handleSocketError(error, socket, roomCode);
     }
   });
 }

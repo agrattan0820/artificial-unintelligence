@@ -51,6 +51,15 @@ jobs:
    - name: 🔎 Typecheck
      run: pnpm typecheck
 
+   - name: 🧹 Dead code
+     run: pnpm knip
+
+   - name: 🧹 Production dead code
+     run: pnpm knip:prod
+
+   - name: 🔐 Audit production dependencies
+     run: pnpm audit --prod --audit-level=high
+
    - name: 🧱 Build
      run: pnpm build
 

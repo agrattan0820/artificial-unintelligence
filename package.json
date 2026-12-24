@@ -5,9 +5,12 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "knip": "knip",
+    "knip:prod": "knip --production"
   },
   "devDependencies": {
+    "knip": "^6.57.0",
     "tsconfig": "workspace:*",
     "turbo": "^2.10.3"
   },

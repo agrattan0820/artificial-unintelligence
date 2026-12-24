@@ -1,7 +1,7 @@
 {
   "name": "server",
   "version": "0.3.23",
-  "main": "index.js",
+  "main": "dist/app.js",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -10,9 +10,8 @@
     "typecheck": "tsc --noEmit",
     "start": "node --import ./dist/instrument.js ./dist/app.js",
     "dev": "cross-env NODE_ENV=development tsx --env-file=.env --watch src/app.ts",
-    "lint": "prettier . --check --experimental-cli && eslint . --ext .ts",
+    "lint": "prettier . --check --experimental-cli && eslint . --max-warnings 0",
     "test": "jest",
-    "migrate": "drizzle-kit generate:pg --out drizzle --schema db/schema.ts",
     "sourcemaps": "pnpm run build:sourcemaps && pnpm run sentry:sourcemaps",
     "sentry:sourcemaps": "sentry-cli sourcemaps inject --org alexander-grattan --project artificial-unintelligence-server ./dist && sentry-cli sourcemaps upload --org alexander-grattan --project artificial-unintelligence-server ./dist"
   },

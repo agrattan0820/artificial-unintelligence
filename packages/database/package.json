@@ -9,7 +9,8 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "lint": "prettier . --check --experimental-cli && eslint .",
+    "lint": "prettier . --check --experimental-cli && eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit",
     "db:migrate:run": "tsx --env-file-if-exists=.env migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env seed.ts"
   },
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@auth/core": "^0.40.0",
     "@types/node": "^25.9.9",
+    "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-custom": "workspace:*",

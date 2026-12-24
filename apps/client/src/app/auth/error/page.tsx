@@ -22,10 +22,14 @@ export default async function AuthErrorPage({
 }) {
   const params = await searchParams;
   const error = Array.isArray(params.error) ? params.error[0] : params.error;
+  const details =
+    (error !== undefined ? errorDetails[error] : undefined) ??
+    errorDetails.Default ??
+    "Something went wrong while signing you in. Please try again.";
 
   return (
     <ErrorScreen
-      details={errorDetails[error ?? "Default"] ?? errorDetails.Default}
+      details={details}
       actionHref="/"
       actionLabel="Try signing in again"
     />

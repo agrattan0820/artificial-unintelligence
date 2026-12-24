@@ -102,11 +102,11 @@ const ImageChoice = ({
   const bothShown = showImage1 && showImage2;
 
   useEffect(() => {
-    if (!imageOption1) {
+    if (!imageOption1.src) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- intentionally resetting state when image is cleared
       setShowImage1(false);
     }
-    if (!imageOption2) {
+    if (!imageOption2.src) {
       setShowImage2(false);
     }
   }, [imageOption1, imageOption2]);
@@ -141,8 +141,12 @@ const ImageChoice = ({
         <ImageChoiceOption
           image={imageOption1}
           option={1}
-          onClick={() => setSelectedImage(1)}
-          onLoad={() => setShowImage1(true)}
+          onClick={() => {
+            setSelectedImage(1);
+          }}
+          onLoad={() => {
+            setShowImage1(true);
+          }}
           disabled={disabled}
           variants={image1Variants}
           showImage={showImage1}
@@ -154,8 +158,12 @@ const ImageChoice = ({
         <ImageChoiceOption
           image={imageOption2}
           option={2}
-          onClick={() => setSelectedImage(2)}
-          onLoad={() => setShowImage2(true)}
+          onClick={() => {
+            setSelectedImage(2);
+          }}
+          onLoad={() => {
+            setShowImage2(true);
+          }}
           disabled={disabled}
           variants={image2Variants}
           showImage={showImage2}

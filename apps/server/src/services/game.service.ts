@@ -19,6 +19,7 @@ import {
   getSubmittedPlayers,
 } from "./generation.service";
 import { getVotesByGameRound } from "./vote.service";
+import { requireFirst } from "../utils";
 
 export async function createGame({ code }: { code: string }) {
   const newGame: NewGame = {
@@ -28,7 +29,7 @@ export async function createGame({ code }: { code: string }) {
   };
   const createRoom = await db.insert(games).values(newGame).returning();
 
-  return createRoom[0];
+  return requireFirst(createRoom, "Failed to create game");
 }
 
 export async function getGameInfo({ gameId }: { gameId: number }) {
@@ -38,7 +39,10 @@ export async function getGameInfo({ gameId }: { gameId: number }) {
     return null;
   }
 
-  const game = getGame[0];
+  const game = requireFirst(
+    getGame,
+    `Game with id ${String(gameId)} was not found`,
+  );
 
   const players = await db
     .select({
@@ -71,7 +75,7 @@ export async function getGamePageInfo({
     .select({ hostId: rooms.hostId })
     .from(rooms)
     .where(eq(rooms.code, game.roomCode));
-  const hostId = hostResponse.length > 0 ? hostResponse[0].hostId : null;
+  const hostId = hostResponse[0]?.hostId ?? null;
 
   const gameQuestions = await db
     .select({
@@ -152,7 +156,12 @@ export async function getLeaderboardById({ gameId }: { gameId: number }) {
 
   let standing = 0;
   const userListWithStandings = userListOrderedByPoints.map((result, i) => {
-    if (i === 0 || userListOrderedByPoints[i - 1].points !== result.points) {
+    const previous = userListOrderedByPoints[i - 1];
+    if (
+      i === 0 ||
+      previous === undefined ||
+      previous.points !== result.points
+    ) {
       standing++;
     }
 

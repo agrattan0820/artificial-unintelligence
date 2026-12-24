@@ -144,7 +144,7 @@ const FaceOffResultImage = ({
   const animatedPoints = useTransform(points, (latest) => Math.round(latest));
 
   useEffect(() => {
-    let controls: AnimationPlaybackControls;
+    let controls: AnimationPlaybackControls | undefined;
     if (showPoints) {
       controls = animate(points, pointIncrease, { duration: 3 });
     }
@@ -199,7 +199,9 @@ const FaceOffResultImage = ({
           )}
           src={image}
           alt={`AI-generated image with the prompt: ${prompt}`}
-          onLoad={() => setShowImage(true)}
+          onLoad={() => {
+            setShowImage(true);
+          }}
           width={768}
           height={768}
         />

@@ -5,13 +5,14 @@ const server = buildServer();
 
 const port = Number.parseInt(process.env.PORT ?? "8080");
 
-server.listen(port, async () => {
-  console.log(`listening on *:${port}`);
+server.listen(port, () => {
+  console.log(`listening on *:${String(port)}`);
 
-  try {
-    await pingDatabase();
-    console.log("Connected to PostgreSQL database!");
-  } catch (error) {
-    console.error("Failed to connect to PostgreSQL database!", error);
-  }
+  void pingDatabase()
+    .then(() => {
+      console.log("Connected to PostgreSQL database!");
+    })
+    .catch((error: unknown) => {
+      console.error("Failed to connect to PostgreSQL database!", error);
+    });
 });

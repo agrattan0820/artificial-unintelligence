@@ -2,6 +2,11 @@ import { URL } from "@ai/utils/socket";
 import * as Sentry from "@sentry/nextjs";
 import { Game, Generation, Question, Room, User, Vote } from "database";
 
+async function parseResponseJson<T>(response: Response): Promise<T> {
+  const data: unknown = await response.json();
+  return data as T;
+}
+
 export type RoomInfo = {
   hostId: string | null;
   code: string;
@@ -9,7 +14,7 @@ export type RoomInfo = {
   players: User[];
 };
 
-export type GameQuestion = {
+type GameQuestion = {
   id: number;
   text: string;
   createdAt: string;
@@ -22,7 +27,7 @@ export type GameQuestion = {
 
 export type UserVote = { vote: Vote; user: User };
 
-export type GameRoundGeneration = {
+type GameRoundGeneration = {
   generation: Generation;
   question: {
     id: number;
@@ -56,32 +61,6 @@ export type QuestionGenerations = {
 
 // ! ----------> USERS <----------
 
-export type CreateHostResponse = {
-  host: User;
-  room: Room;
-};
-
-export async function createHost(nickname: string) {
-  const response = await fetch(`${URL}/user/createHost`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    credentials: "include",
-    body: JSON.stringify({
-      nickname,
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error("Failed to create host and room");
-  }
-
-  const data: CreateHostResponse = await response.json();
-
-  return data;
-}
-
 export type ExistingHostResponse = {
   room: Room;
 };
@@ -112,7 +91,7 @@ export async function existingHost({
     throw new Error("Failed to create room for existing host");
   }
 
-  const data: ExistingHostResponse = await response.json();
+  const data = await parseResponseJson<ExistingHostResponse>(response);
 
   return data;
 }
@@ -134,7 +113,7 @@ export async function deleteUser(userId: string) {
     throw new Error("Failed to delete user");
   }
 
-  const data: DeleteUserResponse = await response.json();
+  const data = await parseResponseJson<DeleteUserResponse>(response);
 
   return data;
 }
@@ -177,7 +156,7 @@ export async function joinRoom({
     throw new Error("Failed to join room");
   }
 
-  const data: JoinRoomResponse = await response.json();
+  const data = await parseResponseJson<JoinRoomResponse>(response);
 
   return data;
 }
@@ -194,7 +173,7 @@ export async function getRoomInfo(code: string) {
     throw new Error("Failed to obtain room info");
   }
 
-  const data: GetRoomInfoResponse = await response.json();
+  const data = await parseResponseJson<GetRoomInfoResponse>(response);
 
   return data;
 }
@@ -204,7 +183,7 @@ export async function getRoomInfo(code: string) {
 export type GetGameInfoResponse = GameInfo;
 
 export async function getGameInfo(gameId: number, sessionToken: string) {
-  const response = await fetch(`${URL}/game/${gameId}`, {
+  const response = await fetch(`${URL}/game/${String(gameId)}`, {
     headers: {
       Authorization: `Bearer ${sessionToken}`,
     },
@@ -216,7 +195,7 @@ export async function getGameInfo(gameId: number, sessionToken: string) {
     throw new Error("Failed to obtain game info");
   }
 
-  const data: GetGameInfoResponse = await response.json();
+  const data = await parseResponseJson<GetGameInfoResponse>(response);
 
   return data;
 }
@@ -227,7 +206,7 @@ export type GetGameLeaderboardResponse = {
 };
 
 export async function getLeaderboardById({ gameId }: { gameId: number }) {
-  const response = await fetch(`${URL}/game/${gameId}/leaderboard`, {
+  const response = await fetch(`${URL}/game/${String(gameId)}/leaderboard`, {
     cache: "no-store",
     credentials: "include",
   });
@@ -236,7 +215,7 @@ export async function getLeaderboardById({ gameId }: { gameId: number }) {
     throw new Error("Failed to obtain leaderboard");
   }
 
-  const data: GetGameLeaderboardResponse = await response.json();
+  const data = await parseResponseJson<GetGameLeaderboardResponse>(response);
 
   return data;
 }
@@ -269,7 +248,7 @@ export async function createGenerations({
     throw new Error("Failed to create generations");
   }
 
-  const data: CreateGenerationsResponse = await response.json();
+  const data = await parseResponseJson<CreateGenerationsResponse>(response);
 
   return data;
 }
@@ -284,7 +263,7 @@ export async function getFaceOffs({
   round: number;
 }) {
   const response = await fetch(
-    `${URL}/generations/gameId/${gameId}/round/${round}`,
+    `${URL}/generations/gameId/${String(gameId)}/round/${String(round)}`,
     { cache: "no-store", credentials: "include" },
   );
 
@@ -292,7 +271,7 @@ export async function getFaceOffs({
     throw new Error("Failed to obtain face-offs");
   }
 
-  const data: GetFaceOffsResponse = await response.json();
+  const data = await parseResponseJson<GetFaceOffsResponse>(response);
 
   return data;
 }
@@ -309,10 +288,10 @@ export const generateSDXLImages = async (prompt: string) => {
     });
 
     if (!response.ok) {
-      throw new Error(`Request failed with status ${response.status}`);
+      throw new Error(`Request failed with status ${String(response.status)}`);
     }
 
-    const data: { result: string[] } = await response.json();
+    const data = await parseResponseJson<{ result: string[] }>(response);
 
     return data.result;
   } catch (error) {

@@ -103,24 +103,31 @@ export function mapGenerationsByQuestion({
     Record<number, QuestionGenerations>
   >((acc, curr, i) => {
     if (!acc[curr.question.id]) {
+      const pairedGeneration = faceOffGenerations[i + 1];
+      if (!pairedGeneration) {
+        throw new Error(
+          "Expected a paired generation for the face-off question",
+        );
+      }
+
       acc[curr.question.id] = {
         question: curr.question,
         player1:
           curr.generation.userId === curr.question.player1
             ? curr.user
-            : faceOffGenerations[i + 1].user,
+            : pairedGeneration.user,
         player1Generation:
           curr.generation.userId === curr.question.player1
             ? curr.generation
-            : faceOffGenerations[i + 1].generation, // the generations are ordered by question id so instead of doing a search for the correct generation, we know that it is at the next index
+            : pairedGeneration.generation, // the generations are ordered by question id so instead of doing a search for the correct generation, we know that it is at the next index
         player2:
           curr.generation.userId === curr.question.player2
             ? curr.user
-            : faceOffGenerations[i + 1].user,
+            : pairedGeneration.user,
         player2Generation:
           curr.generation.userId === curr.question.player2
             ? curr.generation
-            : faceOffGenerations[i + 1].generation,
+            : pairedGeneration.generation,
       };
     }
 
@@ -215,7 +222,7 @@ export async function getGenerationCount({
       ),
     );
 
-  return generationCount[0].count;
+  return generationCount[0]?.count ?? 0;
 }
 
 export async function setGenerationAsSubmitted({
@@ -239,16 +246,23 @@ interface FileOutput extends ReadableStream {
   blob(): Promise<Blob>;
 }
 
+function isFileOutput(value: unknown): value is FileOutput {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "url" in value &&
+    typeof value.url === "function"
+  );
+}
+
 export function isReplicateImageOutput(
   res: unknown,
 ): res is [FileOutput, FileOutput] {
   return (
     Array.isArray(res) &&
     res.length === 2 &&
-    typeof res[0] === "object" &&
-    res[0] !== null &&
-    "url" in res[0] &&
-    typeof res[0].url === "function"
+    isFileOutput(res[0]) &&
+    isFileOutput(res[1])
   );
 }
 

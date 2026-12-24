@@ -19,4 +19,4 @@ async function runDatabaseMigrations() {
   }
 }
 
-runDatabaseMigrations();
+void runDatabaseMigrations();

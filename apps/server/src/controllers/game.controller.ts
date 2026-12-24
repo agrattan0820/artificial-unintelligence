@@ -18,13 +18,13 @@ export async function getGameInfoController(
     if (!initialGameInfo) {
       res
         .status(404)
-        .send({ error: `Game with the id of ${gameId} was not found` });
+        .send({ error: `Game with the id of ${String(gameId)} was not found` });
       return;
     }
 
     const gamePageInfo = await getGamePageInfo({
-      game: initialGameInfo?.game,
-      players: initialGameInfo?.players,
+      game: initialGameInfo.game,
+      players: initialGameInfo.players,
     });
 
     res.status(200).send(gamePageInfo);
@@ -42,11 +42,6 @@ export async function getLeaderboardByIdController(
     const id = Number.parseInt(req.params.id);
 
     const leaderboard = await getLeaderboardById({ gameId: id });
-
-    if (!leaderboard) {
-      res.status(404).send({ error: `Game with an id of ${id} was not found` });
-      return;
-    }
 
     res.status(200).send(leaderboard);
   } catch (error) {

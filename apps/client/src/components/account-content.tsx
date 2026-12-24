@@ -14,21 +14,21 @@ import useIsMounted from "@ai/utils/hooks/use-is-mounted";
 export default function AccountContent({ session }: { session: Session }) {
   const isMounted = useIsMounted();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const displayName = session.user.name ?? session.user.nickname ?? "User";
+  const displayName = session.user.name ?? session.user.nickname;
 
   const handleSignOut = () => {
     if (isMounted) {
       window.localStorage.removeItem("existing-user");
     }
     Sentry.setUser(null);
-    signOut();
+    void signOut();
   };
 
   const handleDeleteAccount = async () => {
     try {
       await deleteUser(session.user.id);
       Sentry.setUser(null);
-      signOut();
+      await signOut();
     } catch (error) {
       toast.error("Unable to delete your account");
       Sentry.captureException(error);
@@ -72,7 +72,11 @@ export default function AccountContent({ session }: { session: Session }) {
           </p>
           <div className="mt-8 flex gap-2">
             <Button>No, nevermind</Button>
-            <SecondaryButton onClick={handleDeleteAccount}>
+            <SecondaryButton
+              onClick={() => {
+                void handleDeleteAccount();
+              }}
+            >
               Yes, delete my account
             </SecondaryButton>
           </div>

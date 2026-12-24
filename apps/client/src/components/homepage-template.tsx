@@ -30,10 +30,10 @@ export default function HomepageTemplate({
           {runningGame && (
             <div className="absolute top-16 left-1/2 w-full -translate-x-1/2 sm:top-8">
               <LinkSecondaryButton
-                href={`/room/${runningGame.roomCode}/game/${runningGame.id}`}
+                href={`/room/${runningGame.roomCode}/game/${String(runningGame.id)}`}
                 className="mx-auto flex w-full max-w-fit items-center gap-2"
               >
-                Join Back Into {runningGame ? "Game" : "Room"} <FiLogIn />
+                Join Back Into Game <FiLogIn />
               </LinkSecondaryButton>
             </div>
           )}

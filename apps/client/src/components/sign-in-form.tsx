@@ -18,7 +18,7 @@ interface FormElementsType extends HTMLFormControlsCollection {
   nickname: HTMLInputElement;
 }
 
-export interface NicknameFormType extends HTMLFormElement {
+interface NicknameFormType extends HTMLFormElement {
   readonly elements: FormElementsType;
 }
 
@@ -34,7 +34,7 @@ const SignInForm = ({ session, room, submitLabel, type }: SignInFormProps) => {
   const isMounted = useIsMounted();
   const [loading, setLoading] = useState(false);
 
-  const onSubmit: SubmitEventHandler<NicknameFormType> = async (e) => {
+  const onSubmit: SubmitEventHandler<NicknameFormType> = (e) => {
     e.preventDefault();
     setLoading(true);
     try {
@@ -95,7 +95,7 @@ const SignInForm = ({ session, room, submitLabel, type }: SignInFormProps) => {
         id="nickname"
         type="text"
         placeholder="Enter a cool nickname"
-        defaultValue={session?.user?.nickname ?? ""}
+        defaultValue={session?.user.nickname ?? ""}
         maxLength={15}
         required
         label="Enter a cool nickname"
@@ -148,7 +148,7 @@ export const ContinueWithGoogleButton = ({
         origin,
       );
 
-      signIn("google", { callbackUrl: callbackUrl.toString() });
+      void signIn("google", { callbackUrl: callbackUrl.toString() });
     } catch (error) {
       setLoading(false);
 

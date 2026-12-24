@@ -101,12 +101,11 @@ export function createVoteMap({
 
   const voteMap = userVotes.reduce<Record<string, number>>((acc, curr) => {
     const userId = userGenerationMap[curr.vote.generationId];
-
-    if (!acc[userId]) {
-      acc[userId] = 0;
+    if (!userId) {
+      return acc;
     }
 
-    acc[userId] = acc[userId] + 1;
+    acc[userId] = (acc[userId] ?? 0) + 1;
 
     return acc;
   }, {});
@@ -162,7 +161,7 @@ export async function saveVotePoints({
     previousPoints.map(async (prev) => {
       const newValue = calculateVotePoints({
         previousPointsValue: prev.points,
-        userVoteCount: voteMap[prev.userId],
+        userVoteCount: voteMap[prev.userId] ?? 0,
         totalVotes,
       });
       await db
