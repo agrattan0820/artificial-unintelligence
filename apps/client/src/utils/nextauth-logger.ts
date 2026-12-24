@@ -21,11 +21,7 @@ function toCaptureValue(
     return metadata;
   }
 
-  if (
-    metadata &&
-    typeof metadata === "object" &&
-    metadata.error instanceof Error
-  ) {
+  if (metadata.error instanceof Error) {
     return metadata.error;
   }
 
