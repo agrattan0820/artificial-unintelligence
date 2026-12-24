@@ -1,0 +1,10 @@
+{
+  "user": "ubuntu",
+  "baseInstall": "bash .cursor/base-install.sh",
+  "install": "bash .cursor/install.sh",
+  "start": "bash .cursor/start.sh",
+  "ports": [
+    { "name": "client", "port": 3000 },
+    { "name": "server", "port": 8080 }
+  ]
+}
