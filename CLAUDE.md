@@ -68,7 +68,7 @@ pnpm --filter server dev       # tsx watch dev server (port 8080)
 pnpm --filter server build     # esbuild bundle to dist/
 pnpm --filter server lint      # Prettier check + ESLint (--max-warnings 0)
 pnpm --filter server typecheck # tsc --noEmit
-pnpm --filter server test      # Jest unit tests
+pnpm --filter server test      # Vitest unit tests
 ```
 
 **Database (packages/database):**

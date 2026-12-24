@@ -11,7 +11,7 @@
     "start": "node --import ./dist/instrument.js ./dist/app.js",
     "dev": "cross-env NODE_ENV=development tsx --env-file=.env --watch src/app.ts",
     "lint": "prettier . --check --experimental-cli && eslint . --max-warnings 0",
-    "test": "jest",
+    "test": "vitest run",
     "sourcemaps": "pnpm run build:sourcemaps && pnpm run sentry:sourcemaps",
     "sentry:sourcemaps": "sentry-cli sourcemaps inject --org alexander-grattan --project artificial-unintelligence-server ./dist && sentry-cli sourcemaps upload --org alexander-grattan --project artificial-unintelligence-server ./dist"
   },
@@ -30,7 +30,6 @@
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
-    "@jest/globals": "^30.5.2",
     "@sentry/cli": "^3.8.2",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
@@ -41,12 +40,12 @@
     "esbuild": "^0.27.7",
     "eslint": "^9.39.5",
     "eslint-config-custom": "workspace:*",
-    "jest": "^30.5.2",
     "prettier": "^3.9.10",
-    "ts-jest": "^29.4.15",
     "tsconfig": "workspace:*",
     "tsx": "^4.23.15",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "24.14.1"
