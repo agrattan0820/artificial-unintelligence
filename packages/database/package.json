@@ -19,15 +19,15 @@
     "postgres": "^3.4.9"
   },
   "devDependencies": {
-    "@auth/core": "^0.40.0",
+    "@auth/core": "^0.41.3",
     "@types/node": "^25.9.9",
     "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-custom": "workspace:*",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.3",
     "tsconfig": "workspace:*",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "5.9.3"
   }
 }
