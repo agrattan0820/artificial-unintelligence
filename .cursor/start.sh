@@ -34,13 +34,17 @@ dotenv_get() {
   ' "$file" "$key"
 }
 
-DB_URL="${POSTGRES_URL:-${DATABASE_URL:-}}"
-if [ -z "${DB_URL}" ]; then
-  DB_URL="$(dotenv_get packages/database/.env POSTGRES_URL)"
+# Match migrate/seed: tsx fills unset vars from the env file, then the
+# connection string is POSTGRES_URL ?? DATABASE_URL.
+EFFECTIVE_POSTGRES_URL="${POSTGRES_URL:-}"
+if [ -z "${EFFECTIVE_POSTGRES_URL}" ]; then
+  EFFECTIVE_POSTGRES_URL="$(dotenv_get packages/database/.env POSTGRES_URL)"
 fi
-if [ -z "${DB_URL}" ]; then
-  DB_URL="$(dotenv_get packages/database/.env DATABASE_URL)"
+EFFECTIVE_DATABASE_URL="${DATABASE_URL:-}"
+if [ -z "${EFFECTIVE_DATABASE_URL}" ]; then
+  EFFECTIVE_DATABASE_URL="$(dotenv_get packages/database/.env DATABASE_URL)"
 fi
+DB_URL="${EFFECTIVE_POSTGRES_URL:-${EFFECTIVE_DATABASE_URL}}"
 if [ -z "${DB_URL}" ]; then
   echo "packages/database/.env is missing DATABASE_URL/POSTGRES_URL" >&2
   exit 1
