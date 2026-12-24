@@ -3,6 +3,8 @@ import { db, users, sessions } from "database";
 import { eq } from "drizzle-orm";
 import crypto from "crypto";
 
+import { serializeSessionCookie } from "@ai/utils/auth-cookies";
+
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse,
@@ -44,10 +46,7 @@ export default async function handler(
   });
 
   // Set the session cookie
-  res.setHeader(
-    "Set-Cookie",
-    `next-auth.session-token=${sessionToken}; Path=/; HttpOnly; SameSite=Lax`,
-  );
+  res.setHeader("Set-Cookie", serializeSessionCookie(sessionToken));
 
   return res.status(200).json({ userId, nickname, sessionToken });
 }

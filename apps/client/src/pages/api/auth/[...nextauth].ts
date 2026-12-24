@@ -4,6 +4,7 @@ import GoogleProvider from "next-auth/providers/google";
 import { db } from "database";
 import { myDrizzleAdapter } from "@ai/components/my-drizzle-adapter";
 import { captureMessage, captureException } from "@sentry/nextjs";
+import { getAuthCookies, readCallbackUrlCookie } from "@ai/utils/auth-cookies";
 
 export const authOptions = (
   req?: NextApiRequest | Request,
@@ -15,19 +16,13 @@ export const authOptions = (
         clientId: process.env.GOOGLE_CLIENT_ID ?? "",
         clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
         profile(profile) {
-          const cookieNickname =
+          const callbackUrlCookie =
             req && "cookies" in req && typeof req.cookies === "object"
-              ? typeof req.cookies["next-auth.callback-url"] === "string"
-                ? (new URL(
-                    req.cookies["next-auth.callback-url"],
-                  ).searchParams.get("nickname") ?? "")
-                : typeof req.cookies["__Secure-next-auth.callback-url"] ===
-                    "string"
-                  ? (new URL(
-                      req.cookies["__Secure-next-auth.callback-url"],
-                    ).searchParams.get("nickname") ?? "")
-                  : ""
-              : "";
+              ? readCallbackUrlCookie(req.cookies)
+              : undefined;
+          const cookieNickname = callbackUrlCookie
+            ? (new URL(callbackUrlCookie).searchParams.get("nickname") ?? "")
+            : "";
 
           if (!cookieNickname) {
             captureMessage(
@@ -65,21 +60,7 @@ export const authOptions = (
         captureException(metadata, { tags: { code } });
       },
     },
-    cookies: {
-      sessionToken: {
-        name:
-          process.env.NODE_ENV === "production"
-            ? "__Secure-next-auth.session-token"
-            : "next-auth.session-token",
-        options: {
-          httpOnly: true,
-          sameSite: "lax",
-          path: "/",
-          secure: process.env.NODE_ENV === "production",
-          domain: process.env.SESSION_COOKIE_DOMAIN,
-        },
-      },
-    },
+    cookies: getAuthCookies(),
   };
 };
 

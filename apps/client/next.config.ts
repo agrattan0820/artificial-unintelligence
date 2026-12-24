@@ -2,6 +2,22 @@ import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "artificialunintelligence.gg" }],
+        destination: "https://www.artificialunintelligence.gg/:path*",
+        permanent: true,
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "dev.artificialunintelligence.gg" }],
+        destination: "https://www.dev.artificialunintelligence.gg/:path*",
+        permanent: true,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
