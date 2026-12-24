@@ -32,7 +32,7 @@ interface FormElementsType extends HTMLFormControlsCollection {
   prompt: HTMLInputElement;
 }
 
-export interface PromptFormType extends HTMLFormElement {
+interface PromptFormType extends HTMLFormElement {
   readonly elements: FormElementsType;
 }
 
@@ -67,23 +67,26 @@ const Prompt = ({
     userGameRoundGenerations.some(
       (generation) => generation.generation.selected,
     );
+  const firstGeneration = userGameRoundGenerations[0];
+  const secondGeneration = userGameRoundGenerations[1];
   const shouldShowGenerations =
-    userGameRoundGenerations.length > 1 &&
-    !userGameRoundGenerations[0]?.generation.selected &&
-    !userGameRoundGenerations[1]?.generation.selected;
+    firstGeneration !== undefined &&
+    secondGeneration !== undefined &&
+    !firstGeneration.generation.selected &&
+    !secondGeneration.generation.selected;
 
   const [stage, setStage] = useState<"FIRST" | "SECOND">(
     isSecondStage ? "SECOND" : "FIRST",
   );
   const [loading, setLoading] = useState(false);
   const [imagePrompt, setImagePrompt] = useState(
-    shouldShowGenerations ? userGameRoundGenerations[0].generation.text : "",
+    shouldShowGenerations ? firstGeneration.generation.text : "",
   );
   const [imageOption1, setImageOption1] = useState(
-    shouldShowGenerations ? userGameRoundGenerations[1].generation : undefined,
+    shouldShowGenerations ? secondGeneration.generation : undefined,
   );
   const [imageOption2, setImageOption2] = useState(
-    shouldShowGenerations ? userGameRoundGenerations[0].generation : undefined,
+    shouldShowGenerations ? firstGeneration.generation : undefined,
   );
   const [selectedImage, setSelectedImage] = useState<ImageOption>();
 
@@ -101,7 +104,7 @@ const Prompt = ({
 
   const [currQuestionNumGenerations, setCurrQuestionNumGenerations] = useState(
     userGameRoundGenerations.filter(
-      (generation) => generation.question.id === currQuestion.id,
+      (generation) => generation.question.id === currQuestion?.id,
     ).length,
   );
 
@@ -109,55 +112,69 @@ const Prompt = ({
     maxRegenerations - (currQuestionNumGenerations - 2) / 2;
   const outOfRegenerations = remainingImageGenerations === 0;
 
-  const onPromptSubmit: SubmitEventHandler<PromptFormType> = async (e) => {
-    try {
-      e.preventDefault();
-      setLoading(true);
+  const onPromptSubmit: SubmitEventHandler<PromptFormType> = (e) => {
+    void (async () => {
+      try {
+        e.preventDefault();
+        setLoading(true);
 
-      const formPrompt = e.currentTarget.elements.prompt.value;
-      setImagePrompt(formPrompt);
+        const formPrompt = e.currentTarget.elements.prompt.value;
+        setImagePrompt(formPrompt);
 
-      console.time("Execution Time");
+        console.time("Execution Time");
 
-      const images = await generateSDXLImages(formPrompt);
+        const images = await generateSDXLImages(formPrompt);
 
-      console.timeEnd("Execution Time");
+        console.timeEnd("Execution Time");
 
-      if (!images || !Array.isArray(images) || images.length !== 2) {
-        throw new Error(
-          "Images wasn't defined or the incorrect amount of images were returned",
+        if (!images || !Array.isArray(images) || images.length !== 2) {
+          throw new Error(
+            "Images wasn't defined or the incorrect amount of images were returned",
+          );
+        }
+
+        if (!userId) {
+          throw new Error("User id not defined when creating generations");
+        }
+
+        if (!currQuestion) {
+          throw new Error("Question not defined when creating generations");
+        }
+
+        const generations = await createGenerations({
+          userId,
+          gameId,
+          questionId: currQuestion.id,
+          images: images.map((image) => {
+            return {
+              text: formPrompt,
+              imageUrl: image,
+            };
+          }),
+        });
+
+        const firstCreatedGeneration = generations[0];
+        const secondCreatedGeneration = generations[1];
+        if (!firstCreatedGeneration || !secondCreatedGeneration) {
+          throw new Error(
+            "Images wasn't defined or the incorrect amount of images were returned",
+          );
+        }
+
+        setImageOption1(firstCreatedGeneration);
+        setImageOption2(secondCreatedGeneration);
+
+        setCurrQuestionNumGenerations(
+          currQuestionNumGenerations + generations.length,
         );
+      } catch (error) {
+        console.error("Images were unable to be generated");
+        toast.error("I'm afraid I don't know how to process such a request.");
+        captureException(error);
+      } finally {
+        setLoading(false);
       }
-
-      if (!userId) {
-        throw new Error("User id not defined when creating generations");
-      }
-
-      const generations = await createGenerations({
-        userId,
-        gameId,
-        questionId: currQuestion.id,
-        images: images?.map((image) => {
-          return {
-            text: formPrompt,
-            imageUrl: image,
-          };
-        }),
-      });
-
-      setImageOption1(generations[0]);
-      setImageOption2(generations[1]);
-
-      setCurrQuestionNumGenerations(
-        currQuestionNumGenerations + generations.length,
-      );
-    } catch (error) {
-      console.error("Images were unable to be generated");
-      toast.error("I'm afraid I don't know how to process such a request.");
-      captureException(error);
-    } finally {
-      setLoading(false);
-    }
+    })();
   };
 
   const resetImage = () => {
@@ -170,18 +187,18 @@ const Prompt = ({
     resetImage();
   };
 
-  const onImageSubmit = async () => {
+  const onImageSubmit = () => {
     try {
       setLoading(true);
 
-      if (!session || !imageOption1 || !imageOption2) {
+      if (!imageOption1 || !imageOption2) {
         throw new Error(
           "User was not defined when trying to submit a generation",
         );
       }
 
       socket.emit("generationSubmitted", {
-        generationId: selectedImage === 1 ? imageOption1?.id : imageOption2?.id,
+        generationId: selectedImage === 1 ? imageOption1.id : imageOption2.id,
         gameId: gameId,
         round: currRound,
       });
@@ -262,7 +279,7 @@ const Prompt = ({
                     maxLength={400}
                     name="prompt"
                     className="peer w-full resize-none rounded-xl border-2 border-gray-300 bg-transparent p-4 placeholder-transparent focus:border-indigo-300 focus:outline-none"
-                    defaultValue={imagePrompt ?? undefined}
+                    defaultValue={imagePrompt}
                     required
                     disabled={loading}
                   />
@@ -359,7 +376,9 @@ const Prompt = ({
           <div className="fixed right-0 bottom-8 left-0 mx-auto flex w-full max-w-2xl gap-x-2 gap-y-4 px-6 md:static md:px-0">
             <Button
               className="w-full shadow-lg md:w-auto"
-              onClick={onImageSubmit}
+              onClick={() => {
+                onImageSubmit();
+              }}
               disabled={!selectedImage || loading}
             >
               {loading ? (
@@ -377,7 +396,7 @@ const Prompt = ({
             >
               {!loading ? (
                 `Create New Images
-                      ${remainingImageGenerations}/${maxRegenerations}`
+                      ${String(remainingImageGenerations)}/${String(maxRegenerations)}`
               ) : (
                 <Ellipsis />
               )}

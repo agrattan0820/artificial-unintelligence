@@ -1,10 +1,32 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import NextAuth, { NextAuthOptions } from "next-auth";
-import GoogleProvider from "next-auth/providers/google";
+import GoogleProvider, { GoogleProfile } from "next-auth/providers/google";
 import { db } from "database";
 import { myDrizzleAdapter } from "@ai/components/my-drizzle-adapter";
 import { captureMessage, captureException } from "@sentry/nextjs";
 import { getAuthCookies, readCallbackUrlCookie } from "@ai/utils/auth-cookies";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function getNicknameFromCallbackCookie(req?: NextApiRequest | Request): string {
+  if (!req || !("cookies" in req)) {
+    return "";
+  }
+
+  const cookies: unknown = req.cookies;
+  if (!isRecord(cookies)) {
+    return "";
+  }
+
+  const callbackUrlCookie = readCallbackUrlCookie(cookies);
+  if (!callbackUrlCookie) {
+    return "";
+  }
+
+  return new URL(callbackUrlCookie).searchParams.get("nickname") ?? "";
+}
 
 export const authOptions = (
   req?: NextApiRequest | Request,
@@ -15,14 +37,8 @@ export const authOptions = (
       GoogleProvider({
         clientId: process.env.GOOGLE_CLIENT_ID ?? "",
         clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
-        profile(profile) {
-          const callbackUrlCookie =
-            req && "cookies" in req && typeof req.cookies === "object"
-              ? readCallbackUrlCookie(req.cookies)
-              : undefined;
-          const cookieNickname = callbackUrlCookie
-            ? (new URL(callbackUrlCookie).searchParams.get("nickname") ?? "")
-            : "";
+        profile(profile: GoogleProfile) {
+          const cookieNickname = getNicknameFromCallbackCookie(req);
 
           if (!cookieNickname) {
             captureMessage(
@@ -65,5 +81,5 @@ export const authOptions = (
 };
 
 export default async function auth(req: NextApiRequest, res: NextApiResponse) {
-  return await NextAuth(req, res, authOptions(req));
+  await NextAuth(req, res, authOptions(req));
 }

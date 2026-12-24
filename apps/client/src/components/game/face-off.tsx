@@ -31,10 +31,10 @@ const FaceOff = ({
     session.user.id === currQuestionGenerations?.player1.id ||
     session.user.id === currQuestionGenerations?.player2.id;
 
-  const onImageChoice = async () => {
+  const onImageChoice = () => {
     setLoading(true);
 
-    if (session.user && selectedImage && currQuestionGenerations) {
+    if (selectedImage && currQuestionGenerations) {
       socket.emit("voteSubmitted", {
         gameId: gameInfo.game.id,
         questionId: currQuestionGenerations.question.id,
@@ -96,7 +96,9 @@ const FaceOff = ({
               <div className="fixed right-0 bottom-8 left-0 mx-auto w-full max-w-2xl px-6 md:static md:px-0">
                 <Button
                   className="w-full shadow-lg md:w-auto"
-                  onClick={onImageChoice}
+                  onClick={() => {
+                    onImageChoice();
+                  }}
                   disabled={!selectedImage || loading}
                 >
                   {loading ? (

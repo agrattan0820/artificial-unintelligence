@@ -8,7 +8,7 @@ import {
 } from "database";
 import { shuffleArray } from "../utils";
 
-export async function createQuestionsToGames(data: NewQuestionToGame[]) {
+async function createQuestionsToGames(data: NewQuestionToGame[]) {
   const newQuestions = await db
     .insert(questionsToGames)
     .values(data)
@@ -17,11 +17,7 @@ export async function createQuestionsToGames(data: NewQuestionToGame[]) {
   return newQuestions;
 }
 
-export async function getLeastAppearingQuestions({
-  players,
-}: {
-  players: User[];
-}) {
+async function getLeastAppearingQuestions({ players }: { players: User[] }) {
   const userIds = players.map((player) => player.id);
 
   const leastAppearingQuestions = await db
@@ -59,15 +55,20 @@ export function prepareQuestionsForGame({
   let roundCount = 0;
   let shuffledPlayers = [...players];
 
-  const lowestCount = questions[0].count;
+  const firstQuestion = questions[0];
+  if (!firstQuestion) {
+    throw new Error("No questions available to assign");
+  }
+
+  const lowestCount = firstQuestion.count;
   const lowCountArr: { count: number; questionId: number }[] = [];
 
-  for (
-    let i = 0;
-    i < questions.length && questions[i].count === lowestCount;
-    i++
-  ) {
-    lowCountArr.push(questions[i]);
+  for (let i = 0; i < questions.length; i++) {
+    const question = questions[i];
+    if (!question || question.count !== lowestCount) {
+      break;
+    }
+    lowCountArr.push(question);
   }
 
   // if there are enough questions with a low count, we want to shuffle through all of them to make it so that the first questions for players are always varied
@@ -81,16 +82,24 @@ export function prepareQuestionsForGame({
       roundCount++;
       shuffledPlayers = shuffleArray(shuffledPlayers);
     }
+    const playerIndex = i % players.length;
+    const player1 = shuffledPlayers[playerIndex];
+    const player2 =
+      playerIndex === players.length - 1
+        ? shuffledPlayers[0]
+        : shuffledPlayers[playerIndex + 1];
+
+    if (!player1 || !player2) {
+      throw new Error("Unable to assign players to questions");
+    }
+
     return {
       questionId: question.questionId,
       gameId,
       round: roundCount,
-      player1: shuffledPlayers[i % players.length].id,
-      player2:
-        i % players.length === players.length - 1
-          ? shuffledPlayers[0].id
-          : shuffledPlayers[(i % players.length) + 1].id,
-    } as NewQuestionToGame;
+      player1: player1.id,
+      player2: player2.id,
+    };
   });
 
   return questionsToGameData;
@@ -114,30 +123,4 @@ export async function assignQuestionsToPlayers({
   const createdQuestions = await createQuestionsToGames(questionsToGameData);
 
   return createdQuestions;
-}
-
-export async function getUserQuestionsForRound({
-  userId,
-  gameId,
-  round,
-}: {
-  userId: string;
-  gameId: number;
-  round: number;
-}) {
-  const userQuestionsForRound = await db
-    .select()
-    .from(questionsToGames)
-    .where(
-      and(
-        eq(questionsToGames.gameId, gameId),
-        eq(questionsToGames.round, round),
-        or(
-          eq(questionsToGames.player1, userId),
-          eq(questionsToGames.player2, userId),
-        ),
-      ),
-    );
-
-  return userQuestionsForRound;
 }

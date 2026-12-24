@@ -1,14 +1,5 @@
-import crypto from "crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { db, sessions, users } from "database";
-
-export async function createUser({ nickname }: { nickname: string }) {
-  const newUser = await db
-    .insert(users)
-    .values({ id: crypto.randomUUID(), email: "", nickname })
-    .returning();
-  return newUser[0];
-}
 
 export async function updateUserNickname({
   userId,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useState } from "react";
-import type { EventFrom } from "xstate";
+import type { EventFrom, SnapshotFrom } from "xstate";
 import { useMachine } from "@xstate/react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -30,6 +30,32 @@ type GameProps = {
   session: Session;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function parsePersistedGameState(
+  state: string,
+): SnapshotFrom<typeof gameMachine> | undefined {
+  if (state === "START_GAME") {
+    return undefined;
+  }
+
+  const parsed: unknown = JSON.parse(state);
+  if (
+    !isRecord(parsed) ||
+    typeof parsed.status !== "string" ||
+    !("value" in parsed) ||
+    !isRecord(parsed.context)
+  ) {
+    throw new Error("Invalid persisted game state");
+  }
+
+  // Persisted snapshots are JSON from getPersistedSnapshot(); they omit live
+  // fields such as `machine`, so they cannot be narrowed to MachineSnapshot.
+  return parsed as unknown as SnapshotFrom<typeof gameMachine>;
+}
+
 // ! ----------> COMPONENTS <----------
 
 export default function Game({ gameInfo, session }: GameProps) {
@@ -56,10 +82,7 @@ export default function Game({ gameInfo, session }: GameProps) {
   );
 
   // Persisted state from server for state machine
-  const serverState =
-    gameInfo.game.state !== "START_GAME"
-      ? JSON.parse(gameInfo.game.state)
-      : undefined;
+  const serverState = parsePersistedGameState(gameInfo.game.state);
 
   // State machine
   const [state, send, actor] = useMachine(gameMachine, {
@@ -135,7 +158,7 @@ export default function Game({ gameInfo, session }: GameProps) {
   const handlePlayAnotherGame = useCallback(
     (gameId: number) => {
       send({ type: "NEXT" });
-      router.push(`/room/${gameInfo.game.roomCode}/game/${gameId}`);
+      router.push(`/room/${gameInfo.game.roomCode}/game/${String(gameId)}`);
     },
     [gameInfo.game.roomCode, router, send],
   );

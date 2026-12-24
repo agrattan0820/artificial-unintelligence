@@ -47,7 +47,7 @@ const Menu = ({ session, roomCode }: MenuProps) => {
       });
     }
     Sentry.setUser(null);
-    signOut();
+    void signOut();
   };
 
   return (
@@ -59,7 +59,9 @@ const Menu = ({ session, roomCode }: MenuProps) => {
       <button
         aria-expanded={showMenu}
         aria-controls="main-menu"
-        onClick={() => setShowMenu(!showMenu)}
+        onClick={() => {
+          setShowMenu(!showMenu);
+        }}
       >
         {!showMenu ? (
           <FiSettings className="text-xl md:text-2xl" />

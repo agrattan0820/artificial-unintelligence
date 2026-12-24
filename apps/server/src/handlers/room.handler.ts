@@ -8,11 +8,11 @@ import {
   leaveRoom,
   updateRoomHost,
 } from "../services/room.service";
-import { handleSocketError } from "../utils";
+import { getSocketHandshakeAuth, handleSocketError } from "../utils";
 import redis from "../redis";
 
 export function roomSocketHandlers(
-  io: Server<ClientToServerEvents, ServerToClientEvents>,
+  _io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
   socket.on("connectToRoom", async (data) => {
@@ -44,7 +44,7 @@ export function roomSocketHandlers(
           throw new Error("Unable to get room info after join");
         }
 
-        socket.join(code);
+        await socket.join(code);
         socket.to(code).emit("roomState", roomInfo);
       } catch (error) {
         if (error instanceof Error) handleSocketError(error, socket, code);
@@ -71,9 +71,7 @@ export function roomSocketHandlers(
         if (!newHost) {
           console.log(`[NO OTHER PLAYERS REMAIN IN ${code}]`);
 
-          const gameId = socket.handshake.auth.gameId
-            ? Number(socket.handshake.auth.gameId)
-            : null;
+          const { gameId } = getSocketHandshakeAuth(socket);
           if (gameId) {
             await redis.del(`GAME_${gameId}`);
           }
@@ -86,7 +84,7 @@ export function roomSocketHandlers(
         });
       }
 
-      socket.leave(code);
+      await socket.leave(code);
       socket.to(code).emit("roomState", roomInfo);
     } catch (error) {
       if (error instanceof Error) handleSocketError(error, socket, code);

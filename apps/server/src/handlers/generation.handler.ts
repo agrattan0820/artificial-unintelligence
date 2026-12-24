@@ -1,7 +1,7 @@
 import type { Server, Socket } from "socket.io";
 
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
-import { handleSocketError } from "../utils";
+import { getSocketHandshakeAuth, handleSocketError } from "../utils";
 import {
   getFaceOffGenerations,
   getSubmittedPlayers,
@@ -10,7 +10,7 @@ import {
 import { getGameInfo } from "../services/game.service";
 
 export function generationSocketHandlers(
-  io: Server<ClientToServerEvents, ServerToClientEvents>,
+  _io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
   socket.on("generationSubmitted", async (data) => {
@@ -50,7 +50,11 @@ export function generationSocketHandlers(
       }
     } catch (error) {
       if (error instanceof Error)
-        handleSocketError(error, socket, socket.handshake.auth.roomCode);
+        handleSocketError(
+          error,
+          socket,
+          getSocketHandshakeAuth(socket).roomCode,
+        );
     }
   });
 }

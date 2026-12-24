@@ -1,26 +1,70 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import useIsMounted from "./use-is-mounted";
+import {
+  Dispatch,
+  SetStateAction,
+  useCallback,
+  useSyncExternalStore,
+} from "react";
 
-export function useStickyState<T>(defaultValue: T, key: string) {
-  const isMounted = useIsMounted();
+const listeners = new Set<() => void>();
 
-  const [value, setValue] = useState<T>(defaultValue);
+function emitStickyStateChange() {
+  for (const listener of listeners) {
+    listener();
+  }
+}
 
-  useEffect(() => {
-    if (isMounted) {
-      const stickyValue = window.localStorage.getItem(key);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentionally syncing with localStorage
-      setValue(stickyValue ? JSON.parse(stickyValue) : defaultValue);
-    }
-  }, [defaultValue, isMounted, key]);
+function subscribe(onStoreChange: () => void) {
+  listeners.add(onStoreChange);
+  window.addEventListener("storage", onStoreChange);
+  return () => {
+    listeners.delete(onStoreChange);
+    window.removeEventListener("storage", onStoreChange);
+  };
+}
 
-  useEffect(() => {
-    if (isMounted) {
-      window.localStorage.setItem(key, JSON.stringify(value));
-    }
-  }, [key, value, isMounted]);
+function parseStickyValue<T>(rawValue: string | null, defaultValue: T): T {
+  if (rawValue === null) {
+    return defaultValue;
+  }
 
-  return [value, setValue] as const;
+  const parsed: unknown = JSON.parse(rawValue);
+  return parsed as T;
+}
+
+export function useStickyState<T>(
+  defaultValue: T,
+  key: string,
+): [T, Dispatch<SetStateAction<T>>] {
+  const getSnapshot = useCallback(
+    () => window.localStorage.getItem(key),
+    [key],
+  );
+  const getServerSnapshot = useCallback(() => null, []);
+  const storedValue = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+  );
+  const value = parseStickyValue(storedValue, defaultValue);
+
+  const setValue: Dispatch<SetStateAction<T>> = useCallback(
+    (action) => {
+      const currentValue = parseStickyValue(
+        window.localStorage.getItem(key),
+        defaultValue,
+      );
+      const nextValue =
+        typeof action === "function"
+          ? (action as (previousValue: T) => T)(currentValue)
+          : action;
+
+      window.localStorage.setItem(key, JSON.stringify(nextValue));
+      emitStickyStateChange();
+    },
+    [defaultValue, key],
+  );
+
+  return [value, setValue];
 }

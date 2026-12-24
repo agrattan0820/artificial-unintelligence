@@ -11,19 +11,38 @@ This is a pnpm monorepo managed by Turborepo (Node 24.14.1, pnpm 11.6.0).
 pnpm install
 
 # Run all apps in development mode
-pnpm run dev
+pnpm dev
 
 # Build all apps
-pnpm run build
+pnpm build
 
-# Lint all apps
-pnpm run lint
+# Lint all apps (fails on ESLint errors and warnings)
+pnpm lint
+
+# Typecheck every workspace
+pnpm typecheck
 
 # Run tests (server only)
-pnpm run test
+pnpm test
 
-# Format code
-pnpm run format
+# Detect unused files, exports, and dependencies
+pnpm knip
+
+# Audit production dependencies
+pnpm audit --prod --audit-level=high
+```
+
+### Required checks before opening a PR
+
+Run every command below and make sure it exits cleanly:
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm knip
+pnpm audit --prod --audit-level=high
+pnpm build
+pnpm test
 ```
 
 ### App-Specific Commands
@@ -31,25 +50,31 @@ pnpm run format
 **Client (apps/client):**
 
 ```bash
-pnpm --filter client dev      # Next.js dev server (port 3000)
-pnpm --filter client build    # Production build
-pnpm --filter client test:e2e # Playwright E2E tests
+pnpm --filter client dev       # Next.js dev server (port 3000)
+pnpm --filter client build     # Production build
+pnpm --filter client lint      # Prettier check + ESLint (--max-warnings 0)
+pnpm --filter client typecheck # next typegen && tsc --noEmit
+pnpm --filter client test:e2e  # Playwright E2E tests
 ```
 
 **Server (apps/server):**
 
 ```bash
-pnpm --filter server dev      # Nodemon dev server (port 8080)
-pnpm --filter server build    # TypeScript compile
-pnpm --filter server test     # Jest unit tests
+pnpm --filter server dev       # tsx watch dev server (port 8080)
+pnpm --filter server build     # esbuild bundle to dist/
+pnpm --filter server lint      # Prettier check + ESLint (--max-warnings 0)
+pnpm --filter server typecheck # tsc --noEmit
+pnpm --filter server test      # Jest unit tests
 ```
 
 **Database (packages/database):**
 
 ```bash
-pnpm --filter database db:push          # Push schema to database
-pnpm --filter database db:migrate:create # Generate migration
-pnpm --filter database db:migrate:run    # Run migrations
+pnpm --filter database build          # TypeScript compile
+pnpm --filter database lint           # Prettier check + ESLint (--max-warnings 0)
+pnpm --filter database typecheck      # tsc --noEmit
+pnpm --filter database db:migrate:run # Run migrations
+pnpm --filter database db:seed        # Seed the database
 ```
 
 ## Architecture Overview

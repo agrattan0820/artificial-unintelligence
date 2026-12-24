@@ -260,11 +260,11 @@ async function seed() {
     .onConflictDoNothing()
     .returning();
 
-  console.log(`Seeded ${insertedQuestions.length} questions`);
+  console.log(`Seeded ${String(insertedQuestions.length)} questions`);
   process.exit(0);
 }
 
-seed().catch((error) => {
+seed().catch((error: unknown) => {
   console.error("Seeding failed:", error);
   process.exit(1);
 });

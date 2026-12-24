@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/knip@6.57.0/schema.json",
+  "workspaces": {
+    ".": {
+      "ignoreDependencies": ["tsconfig"]
+    },
+    "apps/client": {
+      "entry": ["src/e2e/auth.setup.ts"]
+    }
+  }
+}

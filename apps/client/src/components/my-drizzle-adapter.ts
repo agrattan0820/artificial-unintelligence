@@ -17,7 +17,7 @@ import type {
 } from "next-auth/adapters";
 import crypto from "crypto";
 
-export function createTables(pgTable: PgTableFn) {
+function createTables(pgTable: PgTableFn) {
   const users = pgTable("users", {
     id: text("id").notNull().primaryKey(),
     nickname: text("nickname").notNull(),
@@ -71,20 +71,38 @@ export function createTables(pgTable: PgTableFn) {
   return { users, accounts, sessions, verificationTokens };
 }
 export function myDrizzleAdapter(
-  client: PostgresJsDatabase<Record<string, never>>,
+  client: PostgresJsDatabase,
   tableFn = defaultPgTableFn,
 ): Adapter {
   const { users, accounts, sessions, verificationTokens } =
     createTables(tableFn);
   return {
-    async createUser(
-      data: Omit<AdapterUser, "id"> & Partial<Pick<AdapterUser, "id">>,
-    ) {
-      return await client
+    async createUser(data: AdapterUser | Omit<AdapterUser, "id">) {
+      const nickname =
+        "nickname" in data && typeof data.nickname === "string"
+          ? data.nickname
+          : "";
+      const createdAt =
+        "createdAt" in data && data.createdAt instanceof Date
+          ? data.createdAt
+          : undefined;
+      const createdUser = await client
         .insert(users)
-        .values({ ...data, id: crypto.randomUUID() })
+        .values({
+          id: "id" in data && data.id ? data.id : crypto.randomUUID(),
+          nickname,
+          name: data.name,
+          email: data.email,
+          emailVerified: data.emailVerified,
+          image: data.image,
+          ...(createdAt ? { createdAt } : {}),
+        })
         .returning()
-        .then((res) => res[0] ?? null);
+        .then((res) => res[0]);
+      if (!createdUser) {
+        throw new Error("Failed to create user");
+      }
+      return createdUser;
     },
     async getUser(data) {
       return await client
@@ -101,11 +119,15 @@ export function myDrizzleAdapter(
         .then((res) => res[0] ?? null);
     },
     async createSession(data) {
-      return await client
+      const createdSession = await client
         .insert(sessions)
         .values(data)
         .returning()
         .then((res) => res[0]);
+      if (!createdSession) {
+        throw new Error("Failed to create session");
+      }
+      return createdSession;
     },
     async getSessionAndUser(data: string) {
       return await client
@@ -122,12 +144,16 @@ export function myDrizzleAdapter(
       if (!data.id) {
         throw new Error("No user id.");
       }
-      return await client
+      const updatedUser = await client
         .update(users)
         .set(data)
         .where(eq(users.id, data.id))
         .returning()
         .then((res) => res[0]);
+      if (!updatedUser) {
+        throw new Error("Failed to update user");
+      }
+      return updatedUser;
     },
     async updateSession(
       data: Partial<AdapterSession> & Pick<AdapterSession, "sessionToken">,
@@ -145,11 +171,14 @@ export function myDrizzleAdapter(
         .values(rawAccount)
         .returning()
         .then((res) => res[0]);
+      if (!updatedAccount) {
+        throw new Error("Failed to link account");
+      }
       // Drizzle will return `null` for fields that are not defined.
       // However, the return type is expecting `undefined`.
       const account: AdapterAccount = {
         ...updatedAccount,
-        type: updatedAccount.type ?? undefined,
+        type: updatedAccount.type,
         access_token: updatedAccount.access_token ?? undefined,
         token_type: updatedAccount.token_type ?? undefined,
         id_token: updatedAccount.id_token ?? undefined,
@@ -213,7 +242,7 @@ export function myDrizzleAdapter(
         .then((res) => res[0] ?? null);
     },
     async unlinkAccount(account) {
-      const { type, provider, providerAccountId, userId } = await client
+      const deletedAccount = await client
         .delete(accounts)
         .where(
           and(
@@ -224,11 +253,15 @@ export function myDrizzleAdapter(
         .returning()
         .then((res) => res[0] ?? null);
 
+      if (!deletedAccount) {
+        return undefined;
+      }
+
       const unlinkedAccount: AdapterAccount = {
-        provider,
-        type: type,
-        providerAccountId,
-        userId,
+        provider: deletedAccount.provider,
+        type: deletedAccount.type,
+        providerAccountId: deletedAccount.providerAccountId,
+        userId: deletedAccount.userId,
       };
 
       return unlinkedAccount;

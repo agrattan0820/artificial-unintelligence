@@ -14,12 +14,12 @@ import { config as libraryConfig } from "./library.js";
  * */
 export const nextJsConfig = [
   {
-    ignores: [".next/**", "out/**", ".next-env.d.ts"],
+    ignores: [".next/**", "out/**", "next-env.d.ts"],
   },
   ...libraryConfig,
   js.configs.recommended,
   eslintConfigPrettier,
-  ...tseslint.configs.recommended,
+  ...tseslint.configs.strictTypeChecked,
   {
     ...pluginReact.configs.flat.recommended,
     languageOptions: {
@@ -48,5 +48,11 @@ export const nextJsConfig = [
       // React scope no longer necessary with new JSX transform.
       "react/react-in-jsx-scope": "off",
     },
+  },
+  // Keep type-aware rules off for JS config files after later config objects
+  // re-apply strictTypeChecked.
+  {
+    files: ["**/*.{js,mjs,cjs}"],
+    ...tseslint.configs.disableTypeChecked,
   },
 ];

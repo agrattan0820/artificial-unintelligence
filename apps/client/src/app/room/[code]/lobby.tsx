@@ -37,7 +37,7 @@ export default function Lobby({
 
   const handleStartGame = useCallback(
     (gameId: number) => {
-      router.push(`/room/${roomInfo.code}/game/${gameId}`);
+      router.push(`/room/${roomInfo.code}/game/${String(gameId)}`);
     },
     [roomInfo.code, router],
   );

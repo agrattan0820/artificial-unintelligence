@@ -28,6 +28,7 @@ import { voteSocketHandlers } from "./handlers/vote.handler";
 import { authSocketMiddleware } from "./middleware/auth.middleware";
 import { checkUserSession } from "./services/user.service";
 import redis from "./redis";
+import { getCookieValue } from "./utils";
 
 export function buildServer() {
   const app: Express = express();
@@ -82,12 +83,19 @@ export function buildServer() {
       return;
     }
 
+    const cookies: unknown = req.cookies;
+    const sessionCookie = getCookieValue(cookies, "next-auth.session-token");
+    const secureSessionCookie = getCookieValue(
+      cookies,
+      "__Secure-next-auth.session-token",
+    );
+
     if (req.headers.authorization) {
-      sessionToken = req.headers.authorization?.split("Bearer ")[1];
-    } else if (req.cookies["next-auth.session-token"]) {
-      sessionToken = req.cookies["next-auth.session-token"];
-    } else if (req.cookies["__Secure-next-auth.session-token"]) {
-      sessionToken = req.cookies["__Secure-next-auth.session-token"];
+      sessionToken = req.headers.authorization.split("Bearer ")[1] ?? "";
+    } else if (sessionCookie) {
+      sessionToken = sessionCookie;
+    } else if (secureSessionCookie) {
+      sessionToken = secureSessionCookie;
     }
 
     if (!sessionToken) {
@@ -145,23 +153,27 @@ export function buildServer() {
   authSocketMiddleware(io);
 
   // Socket.io events
-  io.on("connection", async (socket) => {
+  io.on("connection", (socket) => {
     console.log("[CONNECTION]", socket.id);
 
-    await checkIfExistingUser(io, socket);
-
-    connectionSocketHandlers(io, socket);
-    roomSocketHandlers(io, socket);
-    gameSocketHandlers(io, socket);
-    generationSocketHandlers(io, socket);
-    voteSocketHandlers(io, socket);
+    void checkIfExistingUser(io, socket)
+      .then(() => {
+        connectionSocketHandlers(io, socket);
+        roomSocketHandlers(io, socket);
+        gameSocketHandlers(io, socket);
+        generationSocketHandlers(io, socket);
+        voteSocketHandlers(io, socket);
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to initialize socket connection", error);
+      });
   });
 
   // http routes
-  app.get("/", (req: Request, res: Response) => {
+  app.get("/", (_req: Request, res: Response) => {
     res.send("Artificial Unintelligence Server");
   });
-  app.get("/ping", (req: Request, res: Response) => {
+  app.get("/ping", (_req: Request, res: Response) => {
     res.status(200).send("pong");
   });
   userRoutes(app);
@@ -171,13 +183,24 @@ export function buildServer() {
 
   // Error handlers
   Sentry.setupExpressErrorHandler(app);
-  const expressErrorHandler: ErrorRequestHandler = (err, req, res, next) => {
+  const expressErrorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     if (res.headersSent) {
-      return next(err);
+      next(err);
+      return;
     }
-    console.error(err.stack);
-    const status = "status" in err ? (err.status as number) : 500;
-    res.status(status).send(err.message);
+
+    const errorValue: unknown = err;
+    const error =
+      errorValue instanceof Error ? errorValue : new Error("Unknown error");
+    console.error(error.stack);
+    const status =
+      typeof errorValue === "object" &&
+      errorValue !== null &&
+      "status" in errorValue &&
+      typeof errorValue.status === "number"
+        ? errorValue.status
+        : 500;
+    res.status(status).send(error.message);
   };
   app.use(expressErrorHandler);
 

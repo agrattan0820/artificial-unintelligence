@@ -10,7 +10,8 @@ export default async function handler(
   res: NextApiResponse,
 ) {
   if (process.env.E2E_TESTING !== "true") {
-    return res.status(404).json({ error: "Not found" });
+    res.status(404).json({ error: "Not found" });
+    return;
   }
 
   const nickname =
@@ -48,5 +49,5 @@ export default async function handler(
   // Set the session cookie
   res.setHeader("Set-Cookie", serializeSessionCookie(sessionToken));
 
-  return res.status(200).json({ userId, nickname, sessionToken });
+  res.status(200).json({ userId, nickname, sessionToken });
 }

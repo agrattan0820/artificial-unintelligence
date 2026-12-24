@@ -16,7 +16,7 @@ export default function Error({ error }: { error: Error; reset: () => void }) {
 
   return (
     <ErrorScreen
-      details={`An error occured trying to access an invite for the room: ${params?.code}.`}
+      details={`An error occured trying to access an invite for the room: ${Array.isArray(params?.code) ? (params.code[0] ?? "") : (params?.code ?? "")}.`}
     />
   );
 }

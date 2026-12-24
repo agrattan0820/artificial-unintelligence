@@ -22,9 +22,10 @@ const Winner = ({ leaderboard }: WinnerProps) => {
   const animatedPoints = useTransform(count, (latest) => Math.round(latest));
 
   useEffect(() => {
-    let controls: AnimationPlaybackControls;
-    if (leaderboard) {
-      controls = animate(count, leaderboard.leaderboard[0].points, {
+    let controls: AnimationPlaybackControls | undefined;
+    const topPlayer = leaderboard?.leaderboard[0];
+    if (topPlayer) {
+      controls = animate(count, topPlayer.points, {
         duration: 3,
       });
     }
@@ -50,18 +51,26 @@ const Winner = ({ leaderboard }: WinnerProps) => {
       return "";
     }
 
-    if (winners.length === 1) {
-      return winners[0].user.nickname;
+    const firstWinner = winners[0];
+    const secondWinner = winners[1];
+    const lastWinner = winners[winners.length - 1];
+
+    if (winners.length === 1 && firstWinner) {
+      return firstWinner.user.nickname;
     }
 
-    if (winners.length === 2) {
-      return `${winners[0].user.nickname} and ${winners[1].user.nickname}`;
+    if (winners.length === 2 && firstWinner && secondWinner) {
+      return `${firstWinner.user.nickname} and ${secondWinner.user.nickname}`;
+    }
+
+    if (!lastWinner) {
+      return "";
     }
 
     return `${winners
       .map((winner) => winner.user.nickname)
       .slice(0, winners.length - 1)
-      .join(", ")}, and ${winners[winners.length - 1].user.nickname}`;
+      .join(", ")}, and ${lastWinner.user.nickname}`;
   }, [leaderboard, winners]);
 
   if (!leaderboard) {

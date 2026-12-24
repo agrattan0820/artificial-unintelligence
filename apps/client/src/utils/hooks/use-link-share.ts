@@ -24,12 +24,13 @@ export default function useLinkShare({
   const [copying, setCopying] = useState(false);
   const isMounted = useIsMounted();
 
+  const path = slug ?? "";
   const link = isMounted
-    ? `${window.location.origin}${slug}`
-    : `http://localhost:3000${slug}`;
+    ? `${window.location.origin}${path}`
+    : `http://localhost:3000${path}`;
 
   const onClick = () => {
-    if (navigator.share) {
+    if (typeof navigator.share === "function") {
       navigator
         .share({
           title: title,

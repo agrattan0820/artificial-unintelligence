@@ -22,7 +22,9 @@ const InviteLink = ({
 
   useEffect(() => {
     if (copying) {
-      const timer = setTimeout(() => setCopying(false), 2000);
+      const timer = setTimeout(() => {
+        setCopying(false);
+      }, 2000);
       return () => {
         clearTimeout(timer);
       };

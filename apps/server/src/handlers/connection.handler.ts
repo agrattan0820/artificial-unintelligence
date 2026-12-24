@@ -7,21 +7,20 @@ import {
   leaveRoom,
   updateRoomHost,
 } from "../services/room.service";
-import { handleSocketError } from "../utils";
+import { getSocketHandshakeAuth, handleSocketError } from "../utils";
 import redis from "../redis";
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
 
 export async function checkIfExistingUser(
-  io: Server<ClientToServerEvents, ServerToClientEvents>,
+  _io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
-  if (socket.handshake.auth.roomCode) {
-    const roomCode: string = socket.handshake.auth.roomCode;
-    socket.join(roomCode);
+  const { roomCode, userId } = getSocketHandshakeAuth(socket);
 
-    if (socket.handshake.auth.userId) {
-      const userId = socket.handshake.auth.userId;
+  if (roomCode) {
+    await socket.join(roomCode);
 
+    if (userId) {
       try {
         console.log(`[CHECKING IF ${userId} IS IN ROOM ${roomCode}]`);
         const updatedRoomInfo = await checkRoomForUserAndAdd({
@@ -39,15 +38,19 @@ export async function checkIfExistingUser(
   }
 }
 
-export async function connectionSocketHandlers(
-  io: Server<ClientToServerEvents, ServerToClientEvents>,
+export function connectionSocketHandlers(
+  _io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
   socket.on("disconnecting", async () => {
+    const { userId, roomCode, gameId } = getSocketHandshakeAuth(socket);
+
     try {
       await Promise.all(
         [...socket.rooms].map(async (room) => {
-          const userId = socket.handshake.auth.userId;
+          if (!userId) {
+            return;
+          }
 
           await leaveRoom({
             userId,
@@ -68,10 +71,6 @@ export async function connectionSocketHandlers(
             if (!newHost) {
               console.log(`[NO OTHER PLAYERS REMAIN IN ${room}]`);
 
-              const gameId = socket.handshake.auth.gameId
-                ? Number(socket.handshake.auth.gameId)
-                : null;
-
               if (gameId) {
                 await redis.del(`GAME_${gameId}`);
               }
@@ -85,8 +84,7 @@ export async function connectionSocketHandlers(
         }),
       );
     } catch (error) {
-      if (error instanceof Error)
-        handleSocketError(error, socket, socket.handshake.auth.roomCode);
+      if (error instanceof Error) handleSocketError(error, socket, roomCode);
     }
   });
 }
