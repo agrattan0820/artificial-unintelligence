@@ -2,18 +2,6 @@ import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Browser Sentry cannot read server-only flags, so forward them at build time.
-  env: {
-    NEXT_PUBLIC_SENTRY_ENABLED:
-      process.env.NEXT_PUBLIC_SENTRY_ENABLED ??
-      process.env.SENTRY_ENABLED ??
-      "",
-    NEXT_PUBLIC_SENTRY_ENVIRONMENT:
-      process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ??
-      process.env.SENTRY_ENVIRONMENT ??
-      "",
-    NEXT_PUBLIC_E2E_TESTING: process.env.E2E_TESTING ?? "",
-  },
   async redirects() {
     return [
       {

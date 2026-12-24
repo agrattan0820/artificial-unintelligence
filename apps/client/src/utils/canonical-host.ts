@@ -4,7 +4,6 @@ export type CanonicalHostInput = {
   requestUrl: string;
   requestHost: string | null;
   nextAuthUrl?: string;
-  vercelEnv?: string;
 };
 
 function hostnameFromHostHeader(hostHeader: string): string {
@@ -24,7 +23,6 @@ export function getCanonicalRedirectUrl({
   requestUrl,
   requestHost,
   nextAuthUrl = process.env.NEXTAUTH_URL,
-  vercelEnv = process.env.VERCEL_ENV,
 }: CanonicalHostInput): string | null {
   if (!nextAuthUrl || !requestHost) {
     return null;
@@ -42,7 +40,7 @@ export function getCanonicalRedirectUrl({
     return null;
   }
 
-  if (vercelEnv === "preview" && hostname.endsWith(".vercel.app")) {
+  if (hostname.endsWith(".vercel.app")) {
     return null;
   }
 

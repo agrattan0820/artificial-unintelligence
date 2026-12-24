@@ -3,9 +3,8 @@ import NextAuth, { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import { db } from "database";
 import { myDrizzleAdapter } from "@ai/components/my-drizzle-adapter";
-import { captureMessage } from "@sentry/nextjs";
+import { captureMessage, captureException } from "@sentry/nextjs";
 import { getAuthCookies, readCallbackUrlCookie } from "@ai/utils/auth-cookies";
-import { createNextAuthLogger } from "@ai/utils/nextauth-logger";
 
 export const authOptions = (
   req?: NextApiRequest | Request,
@@ -56,7 +55,11 @@ export const authOptions = (
         return session;
       },
     },
-    logger: createNextAuthLogger(req),
+    logger: {
+      error(code, metadata) {
+        captureException(metadata, { tags: { code } });
+      },
+    },
     cookies: getAuthCookies(),
   };
 };
