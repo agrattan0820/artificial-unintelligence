@@ -6,7 +6,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "knip": "knip"
+    "knip": "knip",
+    "knip:prod": "knip --production"
   },
   "devDependencies": {
     "knip": "^6.57.0",

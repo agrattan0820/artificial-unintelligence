@@ -1,11 +1,20 @@
 {
   "$schema": "https://unpkg.com/knip@6.57.0/schema.json",
+  "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
       "ignoreDependencies": ["tsconfig"]
     },
     "apps/client": {
-      "entry": ["src/e2e/auth.setup.ts"]
+      "entry": ["src/e2e/auth.setup.ts"],
+      "project": [
+        "**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts,css}",
+        "**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts,css}!",
+        "!src/e2e/**!"
+      ]
+    },
+    "packages/database": {
+      "entry": ["migrate.ts!", "seed.ts!"]
     }
   }
 }

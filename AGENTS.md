@@ -28,6 +28,9 @@ pnpm test
 # Detect unused files, exports, and dependencies
 pnpm knip
 
+# Detect unused production files, exports, and dependencies
+pnpm knip:prod
+
 # Audit production dependencies
 pnpm audit --prod --audit-level=high
 ```
@@ -40,6 +43,7 @@ Run every command below and make sure it exits cleanly:
 pnpm lint
 pnpm typecheck
 pnpm knip
+pnpm knip:prod
 pnpm audit --prod --audit-level=high
 pnpm build
 pnpm test
