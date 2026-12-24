@@ -2,7 +2,7 @@ import crypto from "crypto";
 import type { User } from "database";
 import { describe, expect, test } from "@jest/globals";
 
-import { findNextHost } from "../services/room.service";
+import { findNextHost } from "../helpers/rooms";
 
 describe("findNextHost", () => {
   test("expects next host to not be the previous host", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "@jest/globals";
-import { getRandomInt, shuffleArray } from "../utils";
+import { getRandomInt, shuffleArray } from "../helpers/random";
 
 describe("randomInt", () => {
   test("expects random integer to be greater than or equal to 0 and less than 100", () => {
