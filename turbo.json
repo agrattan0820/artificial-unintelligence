@@ -24,6 +24,7 @@
         "APP_URL",
         "NEXT_RUNTIME",
         "NEXTAUTH_URL",
+        "VERCEL_ENV",
         "SENTRY_AUTH_TOKEN"
       ],
       "dependsOn": [
