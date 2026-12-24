@@ -9,12 +9,9 @@ import {
 } from "database";
 import { replicate } from "../replicate";
 import type { GameRoundGeneration, QuestionGenerations } from "../types";
-import {
-  filterFaceOffGenerationsByQuestionId,
-  isReplicateImageOutput,
-} from "../helpers/generations";
+import { isReplicateImageOutput } from "../helpers/generations";
 
-export { filterFaceOffGenerationsByQuestionId, isReplicateImageOutput };
+export { filterFaceOffGenerationsByQuestionId } from "../helpers/generations";
 
 export async function getGameRoundGenerations({
   gameId,

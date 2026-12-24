@@ -8,9 +8,9 @@ import {
   votes,
   questionsToGames,
 } from "database";
-import { calculateVotePoints, createVoteMap } from "../helpers/votes";
+import { calculateVotePoints } from "../helpers/votes";
 
-export { calculateVotePoints, createVoteMap };
+export { createVoteMap } from "../helpers/votes";
 
 export async function createVote({
   userId,

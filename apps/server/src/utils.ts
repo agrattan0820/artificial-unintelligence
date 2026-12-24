@@ -2,8 +2,6 @@ import * as Sentry from "@sentry/node";
 import type { Socket } from "socket.io";
 import type { ClientToServerEvents, ServerToClientEvents } from "./types";
 
-export { getRandomInt, shuffleArray } from "./helpers/random";
-
 export function requireFirst<T>(rows: readonly T[], message: string): T {
   const row = rows[0];
   if (row === undefined) {

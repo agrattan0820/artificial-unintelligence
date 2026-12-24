@@ -8,8 +8,6 @@ import {
 } from "database";
 import { prepareQuestionsForGame } from "../helpers/questions";
 
-export { prepareQuestionsForGame };
-
 async function createQuestionsToGames(data: NewQuestionToGame[]) {
   const newQuestions = await db
     .insert(questionsToGames)
