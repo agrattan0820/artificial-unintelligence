@@ -14,14 +14,17 @@ export function shouldReportNextAuthError(code: string): boolean {
   return !TRANSIENT_NEXTAUTH_ERROR_CODES.has(code);
 }
 
-function toCaptureValue(
-  metadata: Parameters<LoggerInstance["error"]>[1],
-): unknown {
+function toCaptureValue(metadata: unknown): unknown {
   if (metadata instanceof Error) {
     return metadata;
   }
 
-  if (metadata.error instanceof Error) {
+  if (
+    typeof metadata === "object" &&
+    metadata !== null &&
+    "error" in metadata &&
+    metadata.error instanceof Error
+  ) {
     return metadata.error;
   }
 
