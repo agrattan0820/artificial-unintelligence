@@ -17,12 +17,30 @@ fi
 
 bash .cursor/write-local-env.sh
 
-# migrate/seed read packages/database/.env; keep health checks on that same URL.
-set -a
-# shellcheck disable=SC1091
-source packages/database/.env
-set +a
+# migrate/seed read packages/database/.env through tsx, which keeps variables
+# already present in the environment and does not treat the file as shell.
+# Parse the file the same way, and do not export it into the app processes.
+dotenv_get() {
+  local file="$1"
+  local key="$2"
+  node -e '
+    const fs = require("node:fs");
+    const { parseEnv } = require("node:util");
+    const file = process.argv[1];
+    const key = process.argv[2];
+    if (!fs.existsSync(file)) process.exit(0);
+    const value = parseEnv(fs.readFileSync(file, "utf8"))[key];
+    if (value) process.stdout.write(value);
+  ' "$file" "$key"
+}
+
 DB_URL="${POSTGRES_URL:-${DATABASE_URL:-}}"
+if [ -z "${DB_URL}" ]; then
+  DB_URL="$(dotenv_get packages/database/.env POSTGRES_URL)"
+fi
+if [ -z "${DB_URL}" ]; then
+  DB_URL="$(dotenv_get packages/database/.env DATABASE_URL)"
+fi
 if [ -z "${DB_URL}" ]; then
   echo "packages/database/.env is missing DATABASE_URL/POSTGRES_URL" >&2
   exit 1
