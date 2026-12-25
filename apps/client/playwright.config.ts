@@ -10,7 +10,7 @@ export default defineConfig({
   retries: 0,
   workers: isCI ? 2 : undefined,
   reporter: isCI ? [["github"], ["list"]] : "list",
-  timeout: 30_000,
+  timeout: 45_000,
   expect: {
     timeout: 10_000,
   },

@@ -17,10 +17,12 @@ export async function createAuthenticatedContext(
   });
   const page = await context.newPage();
   const errors = trackPageErrors(page);
-  await page.goto(
+  const loginResponse = await page.goto(
     `/api/auth/test-login?nickname=${encodeURIComponent(nickname)}`,
   );
+  expect(loginResponse?.ok()).toBeTruthy();
   await page.goto("/");
+  await expect(page.locator("#nickname")).toHaveValue(nickname);
   return { context, page, errors };
 }
 
