@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 import { trackPageErrors } from "./helpers/console";
-import { createAuthenticatedContext } from "./helpers/create-authenticated-context";
+import {
+  closeAuthenticatedContexts,
+  createAuthenticatedContext,
+} from "./helpers/create-authenticated-context";
 import { hostRoom } from "./helpers/room";
 
 test.describe("Public pages", () => {
@@ -131,9 +134,12 @@ test.describe("Unauthenticated play flow", () => {
     baseURL,
   }) => {
     const resolvedBaseURL = baseURL ?? "http://localhost:3000";
-    const { context: hostContext, page: hostPage } =
-      await createAuthenticatedContext(browser, "InviteHost", resolvedBaseURL);
-    const roomCode = await hostRoom(hostPage, "InviteHost");
+    const host = await createAuthenticatedContext(
+      browser,
+      "InviteHost",
+      resolvedBaseURL,
+    );
+    const roomCode = await hostRoom(host.page, "InviteHost");
 
     await page.goto(`/invite/${roomCode}`);
     await expect(page.getByRole("button", { name: "Join Game" })).toBeVisible();
@@ -143,7 +149,7 @@ test.describe("Unauthenticated play flow", () => {
       new RegExp(`/create-account/Guest\\?code=${roomCode}`),
     );
 
-    await hostContext.close();
+    await closeAuthenticatedContexts(host);
   });
 });
 
