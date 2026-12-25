@@ -6,7 +6,7 @@
       "ignoreDependencies": ["tsconfig"]
     },
     "apps/client": {
-      "entry": ["src/e2e/auth.setup.ts"],
+      "entry": ["src/e2e/**/*.ts"],
       "project": [
         "**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts,css}",
         "**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts,css}!",

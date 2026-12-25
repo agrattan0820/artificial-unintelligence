@@ -1,44 +1,34 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { createAuthenticatedContext } from "./helpers/create-authenticated-context";
+import { uniqueNickname } from "./helpers/nicknames";
+import { hostRoom } from "./helpers/room";
 
-test("should display join game form on invite page", async ({
+test("shows the join form on a live invite link", async ({
   browser,
   baseURL,
 }) => {
-  const baseUrl = baseURL ?? "http://localhost:3000";
+  const resolvedBaseURL = baseURL ?? "http://localhost:3000";
+  const hostName = uniqueNickname("InvH");
+  const guestName = uniqueNickname("InvG");
 
-  // Host a room to get an invite link
   const { context: hostContext, page: hostPage } =
-    await createAuthenticatedContext(browser, "Host", baseUrl);
+    await createAuthenticatedContext(browser, hostName, resolvedBaseURL);
 
-  const hostNicknameInput = hostPage.locator("#nickname");
-  await hostNicknameInput.fill("Host");
-  await hostPage.getByRole("button", { name: "Host Game" }).click();
-  await expect(hostPage).toHaveURL(/room/, { timeout: 15000 });
+  const roomCode = await hostRoom(hostPage, hostName);
 
-  // Get the invite link
-  await expect(hostPage.locator("#inviteLink")).toHaveText(/invite/);
-  const inviteURL = await hostPage.locator("#inviteLink").textContent();
-  expect(inviteURL).toBeTruthy();
+  const { context: guestContext, page: guestPage } =
+    await createAuthenticatedContext(browser, guestName, resolvedBaseURL);
 
-  if (inviteURL) {
-    // Visit invite page as a new user
-    const { context: guestContext, page: guestPage } =
-      await createAuthenticatedContext(browser, "Guest", baseUrl);
+  await guestPage.goto(`/invite/${roomCode}`);
 
-    await guestPage.goto(`http://${inviteURL}`);
+  await expect(guestPage.locator("#nickname")).toBeVisible();
+  await expect(
+    guestPage.getByRole("button", { name: "Join Game" }),
+  ).toBeVisible();
+  await expect(
+    guestPage.getByRole("link", { name: "How to Play" }),
+  ).toBeVisible();
 
-    // Verify invite page has the join form
-    await expect(guestPage.locator("#nickname")).toBeVisible();
-    await expect(
-      guestPage.getByRole("button", { name: "Join Game" }),
-    ).toBeVisible();
-    await expect(
-      guestPage.getByRole("link", { name: "How to Play" }),
-    ).toBeVisible();
-
-    await guestContext.close();
-  }
-
+  await guestContext.close();
   await hostContext.close();
 });
