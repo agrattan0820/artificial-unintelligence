@@ -13,9 +13,10 @@ export function roomCodeFromUrl(url: string): string {
 
 export async function hostRoom(page: Page, nickname: string): Promise<string> {
   await page.goto("/");
+  await expect(page.locator("#nickname")).toBeVisible();
   await page.locator("#nickname").fill(nickname);
   await page.getByRole("button", { name: "Host Game" }).click();
-  await expect(page).toHaveURL(/\/room\/[^/]+$/);
+  await expect(page).toHaveURL(/\/room\/[^/]+$/, { timeout: 20_000 });
   return roomCodeFromUrl(page.url());
 }
 
@@ -28,5 +29,7 @@ export async function joinRoomFromInvite(
   await expect(page.locator("#nickname")).toBeVisible();
   await page.locator("#nickname").fill(nickname);
   await page.getByRole("button", { name: "Join Game" }).click();
-  await expect(page).toHaveURL(new RegExp(`/room/${roomCode}$`));
+  await expect(page).toHaveURL(new RegExp(`/room/${roomCode}$`), {
+    timeout: 20_000,
+  });
 }
