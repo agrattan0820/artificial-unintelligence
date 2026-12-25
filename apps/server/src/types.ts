@@ -22,28 +22,13 @@ export interface ServerToClientEvents {
 }
 
 export interface ClientToServerEvents {
-  connectToRoom: (data: { code: string; userId: string }) => void;
-  leaveRoom: (data: { userId: string; code: string }) => void;
-  initiateGame: (code: string) => void;
-  initiatePlayAnotherGame: (code: string) => void;
-  clientEvent: (data: {
-    state: string;
-    gameId: number;
-    round: number;
-    completedAt?: string;
-  }) => void;
-  testEvent: (code: string) => void;
-  generationSubmitted: (data: {
-    generationId: number;
-    gameId: number;
-    round: number;
-  }) => void;
-  voteSubmitted: (data: {
-    userId: string;
-    generationId: number;
-    gameId: number;
-    questionId: number;
-  }) => void;
+  connectToRoom: (data: unknown) => void;
+  leaveRoom: (data: unknown) => void;
+  initiateGame: (code: unknown) => void;
+  initiatePlayAnotherGame: (code: unknown) => void;
+  clientEvent: (data: unknown) => void;
+  generationSubmitted: (data: unknown) => void;
+  voteSubmitted: (data: unknown) => void;
 }
 
 export type UserVote = { vote: Vote; user: User };

@@ -6,31 +6,34 @@ import {
   getReplicateAIImages,
   mapGenerationsByQuestion,
 } from "../services/generation.service";
+import {
+  isRecord,
+  parseImageInputs,
+  parseNonEmptyString,
+  parsePositiveInt,
+} from "../parse";
 
 export async function createGenerationsController(
-  req: Request<
-    Record<string, never>,
-    Record<string, never>,
-    {
-      userId: string;
-      gameId: string;
-      questionId: string;
-      images: { text: string; imageUrl: string }[];
-    }
-  >,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const { userId, gameId, questionId, images } = req.body;
+    const body: unknown = req.body;
+    if (!isRecord(body)) {
+      res.status(400).send({ error: "Invalid request body" });
+      return;
+    }
 
-    const gameIdToNum = Number.parseInt(gameId);
-    const questionIdToNum = Number.parseInt(questionId);
+    const userId = parseNonEmptyString(body.userId, "userId");
+    const gameId = parsePositiveInt(body.gameId, "gameId");
+    const questionId = parsePositiveInt(body.questionId, "questionId");
+    const images = parseImageInputs(body.images);
 
     const generationCount = await getGenerationCount({
-      gameId: gameIdToNum,
+      gameId,
       userId,
-      questionId: questionIdToNum,
+      questionId,
     });
 
     if (generationCount >= 8) {
@@ -41,8 +44,8 @@ export async function createGenerationsController(
       images.map((image) =>
         createGeneration({
           userId,
-          gameId: gameIdToNum,
-          questionId: questionIdToNum,
+          gameId,
+          questionId,
           text: image.text,
           imageUrl: image.imageUrl,
         }),
@@ -56,18 +59,19 @@ export async function createGenerationsController(
 }
 
 export async function replicateAIController(
-  req: Request<
-    Record<string, never>,
-    Record<string, never>,
-    {
-      prompt: string;
-    }
-  >,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const { prompt } = req.body;
+    const body: unknown = req.body;
+    if (!isRecord(body)) {
+      res.status(400).send({ error: "Please enter a valid prompt" });
+      return;
+    }
+
+    const prompt =
+      typeof body.prompt === "string" ? body.prompt.trim() : undefined;
 
     if (!prompt) {
       res.status(400).send({ error: "Please enter a valid prompt" });
@@ -88,8 +92,8 @@ export async function getFaceOffsController(
   next: NextFunction,
 ) {
   try {
-    const gameId = Number.parseInt(req.params.gameId);
-    const round = Number.parseInt(req.params.round);
+    const gameId = parsePositiveInt(req.params.gameId, "gameId");
+    const round = parsePositiveInt(req.params.round, "round");
 
     const faceOffGenerations = await getFaceOffGenerations({
       gameId,

@@ -34,7 +34,11 @@ export function getSessionCookieDomain(
   domain: string | undefined = process.env.SESSION_COOKIE_DOMAIN,
 ): string | undefined {
   const trimmed = domain?.trim();
-  return trimmed ? trimmed : undefined;
+  if (trimmed === undefined || trimmed === "") {
+    return undefined;
+  }
+
+  return trimmed;
 }
 
 function sharedCookieOptions(

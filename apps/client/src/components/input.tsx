@@ -1,5 +1,5 @@
 import { cn } from "@ai/utils/cn";
-import { HTMLInputTypeAttribute, InputHTMLAttributes } from "react";
+import type { HTMLInputTypeAttribute, InputHTMLAttributes } from "react";
 
 type InputProps = {
   id: string;

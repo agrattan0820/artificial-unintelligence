@@ -1,12 +1,7 @@
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
 import { motion } from "framer-motion";
-import {
-  EventFrom,
-  StateFrom,
-  StateValueFrom,
-  assign,
-  createMachine,
-} from "xstate";
+import type { EventFrom, StateFrom, StateValueFrom } from "xstate";
+import { assign, createMachine } from "xstate";
 import type { Session } from "next-auth";
 
 import ConnectToMainframe from "./connect-to-mainframe";
@@ -20,7 +15,7 @@ import Winner from "./winner";
 import Leaderboard from "./leaderboard";
 import NextRound from "./next-round";
 import PromptSubmitted from "./prompt-submitted";
-import {
+import type {
   GameInfo,
   GetGameLeaderboardResponse,
   QuestionGenerations,
@@ -297,6 +292,9 @@ export const CurrentGameComponent = ({
           />
         </TransitionWrapper>
       );
+    }
+    default: {
+      return null;
     }
   }
 };

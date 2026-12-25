@@ -1,9 +1,7 @@
 import { asc, desc, eq, sql, and } from "drizzle-orm";
+import type { NewGame, User, Vote, Game } from "database";
 import {
   db,
-  NewGame,
-  User,
-  Vote,
   games,
   generations,
   usersToGames,
@@ -12,7 +10,6 @@ import {
   questionsToGames,
   questions,
   votes,
-  Game,
 } from "database";
 import {
   getGameRoundGenerations,
@@ -132,7 +129,7 @@ export async function updateGame({
   state: string;
   gameId: number;
   round: number;
-  completedAt?: Date;
+  completedAt?: Date | undefined;
 }) {
   const updatedGame = await db
     .update(games)
@@ -140,7 +137,7 @@ export async function updateGame({
     .where(eq(games.id, gameId))
     .returning();
 
-  return updatedGame[0];
+  return requireFirst(updatedGame, "Failed to update game");
 }
 
 export async function getLeaderboardById({ gameId }: { gameId: number }) {
@@ -157,11 +154,7 @@ export async function getLeaderboardById({ gameId }: { gameId: number }) {
   let standing = 0;
   const userListWithStandings = userListOrderedByPoints.map((result, i) => {
     const previous = userListOrderedByPoints[i - 1];
-    if (
-      i === 0 ||
-      previous === undefined ||
-      previous.points !== result.points
-    ) {
+    if (i === 0 || previous?.points !== result.points) {
       standing++;
     }
 

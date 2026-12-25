@@ -8,7 +8,7 @@ import { FiCheck } from "react-icons/fi";
 import type { Session } from "next-auth";
 
 import { cn } from "@ai/utils/cn";
-import { GameInfo } from "@ai/utils/queries";
+import type { GameInfo } from "@ai/utils/queries";
 import Friend from "./friend";
 
 type SubmittedUserCardProps = {

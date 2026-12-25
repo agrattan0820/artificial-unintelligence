@@ -1,14 +1,18 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { Dispatch, SetStateAction, useEffect } from "react";
-import {
-  AnimatePresence,
+import type { Dispatch, SetStateAction } from "react";
+import { useEffect } from "react";
+import type {
   AnimationPlaybackControls,
   MotionStyle,
   Variants,
+} from "framer-motion";
+import {
+  AnimatePresence,
   animate,
   motion,
+  stagger,
   useMotionValue,
   useTransform,
 } from "framer-motion";
@@ -73,7 +77,7 @@ const voteVariants: Variants = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.5,
+      delayChildren: stagger(0.5),
     },
   },
 };
@@ -216,7 +220,9 @@ const FaceOffResultImage = ({
               key={i}
               className="absolute inline-block rounded-md bg-indigo-300 p-2 shadow-md md:p-4"
               variants={voteItemVariants}
-              style={shuffledVotePositions[i]}
+              {...(shuffledVotePositions[i] === undefined
+                ? {}
+                : { style: shuffledVotePositions[i] })}
             >
               <p className="text-xs text-black md:text-sm">{vote}</p>
             </motion.li>

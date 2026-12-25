@@ -45,6 +45,8 @@ const StartGame = ({
         clearTimeout(timer);
       };
     }
+
+    return undefined;
   }, [copying, setCopying]);
 
   return (
