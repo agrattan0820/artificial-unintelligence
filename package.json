@@ -6,6 +6,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:e2e": "pnpm --filter client test:e2e",
     "knip": "knip",
     "knip:prod": "knip --production"
   },

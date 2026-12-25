@@ -9,10 +9,14 @@ export async function createAuthenticatedContext(
   nickname: string,
   baseURL: string,
 ) {
-  const context = await browser.newContext({ baseURL });
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 1280, height: 720 },
+  });
   const page = await context.newPage();
-  await page.goto(`/api/auth/test-login?nickname=${nickname}`);
-  // Navigate away from the JSON response page
+  await page.goto(
+    `/api/auth/test-login?nickname=${encodeURIComponent(nickname)}`,
+  );
   await page.goto("/");
   return { context, page };
 }
