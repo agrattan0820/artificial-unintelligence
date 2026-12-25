@@ -1,5 +1,8 @@
 import { expect, test } from "./fixtures";
-import { createAuthenticatedContext } from "./helpers/create-authenticated-context";
+import {
+  closeAuthenticatedContexts,
+  createAuthenticatedContext,
+} from "./helpers/create-authenticated-context";
 import { uniqueNickname } from "./helpers/nicknames";
 import { hostRoom } from "./helpers/room";
 
@@ -11,24 +14,29 @@ test("shows the join form on a live invite link", async ({
   const hostName = uniqueNickname("InvH");
   const guestName = uniqueNickname("InvG");
 
-  const { context: hostContext, page: hostPage } =
-    await createAuthenticatedContext(browser, hostName, resolvedBaseURL);
+  const host = await createAuthenticatedContext(
+    browser,
+    hostName,
+    resolvedBaseURL,
+  );
 
-  const roomCode = await hostRoom(hostPage, hostName);
+  const roomCode = await hostRoom(host.page, hostName);
 
-  const { context: guestContext, page: guestPage } =
-    await createAuthenticatedContext(browser, guestName, resolvedBaseURL);
+  const guest = await createAuthenticatedContext(
+    browser,
+    guestName,
+    resolvedBaseURL,
+  );
 
-  await guestPage.goto(`/invite/${roomCode}`);
+  await guest.page.goto(`/invite/${roomCode}`);
 
-  await expect(guestPage.locator("#nickname")).toBeVisible();
+  await expect(guest.page.locator("#nickname")).toBeVisible();
   await expect(
-    guestPage.getByRole("button", { name: "Join Game" }),
+    guest.page.getByRole("button", { name: "Join Game" }),
   ).toBeVisible();
   await expect(
-    guestPage.getByRole("link", { name: "How to Play" }),
+    guest.page.getByRole("link", { name: "How to Play" }),
   ).toBeVisible();
 
-  await guestContext.close();
-  await hostContext.close();
+  await closeAuthenticatedContexts(guest, host);
 });

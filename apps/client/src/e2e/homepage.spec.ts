@@ -1,5 +1,8 @@
 import { expect, test } from "./fixtures";
-import { createAuthenticatedContext } from "./helpers/create-authenticated-context";
+import {
+  closeAuthenticatedContexts,
+  createAuthenticatedContext,
+} from "./helpers/create-authenticated-context";
 import { uniqueNickname } from "./helpers/nicknames";
 import { hostRoom, joinRoomFromInvite } from "./helpers/room";
 
@@ -18,15 +21,24 @@ test("enforces a 15 character nickname limit", async ({ page }) => {
   await expect(nicknameInput).toHaveValue("ThisIsAVeryLong");
 });
 
-test("hosts a room from the homepage", async ({ page }) => {
+test("hosts a room from the homepage", async ({ browser, baseURL }) => {
+  const resolvedBaseURL = baseURL ?? "http://localhost:3000";
   const nickname = uniqueNickname("Host");
-  await hostRoom(page, nickname);
+  const session = await createAuthenticatedContext(
+    browser,
+    nickname,
+    resolvedBaseURL,
+  );
 
-  await expect(page.getByText(nickname)).toBeVisible();
-  await expect(page.getByText("host", { exact: true })).toBeVisible();
+  await hostRoom(session.page, nickname);
+
+  await expect(session.page.getByText(nickname)).toBeVisible();
+  await expect(session.page.getByText("host", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Invite Players" }),
+    session.page.getByRole("button", { name: "Invite Players" }),
   ).toBeVisible();
+
+  await closeAuthenticatedContexts(session);
 });
 
 test("lets multiple signed-in players join a hosted room", async ({
@@ -38,22 +50,29 @@ test("lets multiple signed-in players join a hosted room", async ({
   const bobName = uniqueNickname("Bob");
   const billName = uniqueNickname("Bill");
 
-  const { context: hostContext, page: hostPage } =
-    await createAuthenticatedContext(browser, hostName, resolvedBaseURL);
-  const { context: bobContext, page: bobPage } =
-    await createAuthenticatedContext(browser, bobName, resolvedBaseURL);
-  const { context: billContext, page: billPage } =
-    await createAuthenticatedContext(browser, billName, resolvedBaseURL);
+  const host = await createAuthenticatedContext(
+    browser,
+    hostName,
+    resolvedBaseURL,
+  );
+  const bob = await createAuthenticatedContext(
+    browser,
+    bobName,
+    resolvedBaseURL,
+  );
+  const bill = await createAuthenticatedContext(
+    browser,
+    billName,
+    resolvedBaseURL,
+  );
 
-  const roomCode = await hostRoom(hostPage, hostName);
-  await joinRoomFromInvite(bobPage, roomCode, bobName);
-  await joinRoomFromInvite(billPage, roomCode, billName);
+  const roomCode = await hostRoom(host.page, hostName);
+  await joinRoomFromInvite(bob.page, roomCode, bobName);
+  await joinRoomFromInvite(bill.page, roomCode, billName);
 
-  await expect(hostPage.getByText(bobName)).toBeVisible();
-  await expect(hostPage.getByText(billName)).toBeVisible();
-  await expect(hostPage.getByText("3 / 8 Players")).toBeVisible();
+  await expect(host.page.getByText(bobName)).toBeVisible();
+  await expect(host.page.getByText(billName)).toBeVisible();
+  await expect(host.page.getByText("3 / 8 Players")).toBeVisible();
 
-  await hostContext.close();
-  await bobContext.close();
-  await billContext.close();
+  await closeAuthenticatedContexts(host, bob, bill);
 });

@@ -1,5 +1,8 @@
 import { expect, test } from "./fixtures";
-import { createAuthenticatedContext } from "./helpers/create-authenticated-context";
+import {
+  closeAuthenticatedContexts,
+  createAuthenticatedContext,
+} from "./helpers/create-authenticated-context";
 import { uniqueNickname } from "./helpers/nicknames";
 
 test.describe("Account page", () => {
@@ -39,32 +42,34 @@ test.describe("Account page", () => {
   }) => {
     const resolvedBaseURL = baseURL ?? "http://localhost:3000";
     const nickname = uniqueNickname("Out");
-    const { context, page } = await createAuthenticatedContext(
+    const session = await createAuthenticatedContext(
       browser,
       nickname,
       resolvedBaseURL,
     );
 
-    await page.goto("/account");
-    await page
+    await session.page.goto("/account");
+    await session.page
       .getByRole("main")
       .getByRole("button", { name: "Sign Out", exact: true })
       .click();
 
-    await page.waitForURL(
+    await session.page.waitForURL(
       (url) =>
         url.pathname === "/" || url.pathname.startsWith("/api/auth/signout"),
     );
 
-    if (new URL(page.url()).pathname.startsWith("/api/auth/signout")) {
-      await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    if (new URL(session.page.url()).pathname.startsWith("/api/auth/signout")) {
+      await session.page
+        .getByRole("button", { name: "Sign out", exact: true })
+        .click();
     }
 
-    await expect(page).toHaveURL("/");
-    await expect(page.locator("#nickname")).toHaveValue("");
+    await expect(session.page).toHaveURL("/");
+    await expect(session.page.locator("#nickname")).toHaveValue("");
 
-    await page.goto("/account");
-    await expect(page).toHaveURL("/");
-    await context.close();
+    await session.page.goto("/account");
+    await expect(session.page).toHaveURL("/");
+    await closeAuthenticatedContexts(session);
   });
 });

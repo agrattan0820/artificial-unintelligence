@@ -1,5 +1,8 @@
 import { expect, test } from "./fixtures";
-import { createAuthenticatedContext } from "./helpers/create-authenticated-context";
+import {
+  closeAuthenticatedContexts,
+  createAuthenticatedContext,
+} from "./helpers/create-authenticated-context";
 import { uniqueNickname } from "./helpers/nicknames";
 import { hostRoom, joinRoomFromInvite } from "./helpers/room";
 
@@ -10,25 +13,25 @@ test("shows the invite link and invite action in the lobby", async ({
   const resolvedBaseURL = baseURL ?? "http://localhost:3000";
   const hostName = uniqueNickname("Lobby");
 
-  const { context, page } = await createAuthenticatedContext(
+  const host = await createAuthenticatedContext(
     browser,
     hostName,
     resolvedBaseURL,
   );
 
-  const roomCode = await hostRoom(page, hostName);
+  const roomCode = await hostRoom(host.page, hostName);
 
-  await expect(page.locator("#inviteLink")).toContainText(
+  await expect(host.page.locator("#inviteLink")).toContainText(
     `/invite/${roomCode}`,
   );
   await expect(
-    page.getByRole("button", { name: "Invite Players" }),
+    host.page.getByRole("button", { name: "Invite Players" }),
   ).toBeVisible();
   await expect(
-    page.getByText("Need 2 more players to start a game"),
+    host.page.getByText("Need 2 more players to start a game"),
   ).toBeVisible();
 
-  await context.close();
+  await closeAuthenticatedContexts(host);
 });
 
 test("updates lobby messaging as players join", async ({
@@ -40,30 +43,37 @@ test("updates lobby messaging as players join", async ({
   const playerTwo = uniqueNickname("Rm2");
   const playerThree = uniqueNickname("Rm3");
 
-  const { context: hostContext, page: hostPage } =
-    await createAuthenticatedContext(browser, hostName, resolvedBaseURL);
+  const host = await createAuthenticatedContext(
+    browser,
+    hostName,
+    resolvedBaseURL,
+  );
 
-  const roomCode = await hostRoom(hostPage, hostName);
+  const roomCode = await hostRoom(host.page, hostName);
 
-  const { context: playerTwoContext, page: playerTwoPage } =
-    await createAuthenticatedContext(browser, playerTwo, resolvedBaseURL);
-  await joinRoomFromInvite(playerTwoPage, roomCode, playerTwo);
+  const secondPlayer = await createAuthenticatedContext(
+    browser,
+    playerTwo,
+    resolvedBaseURL,
+  );
+  await joinRoomFromInvite(secondPlayer.page, roomCode, playerTwo);
   await expect(
-    playerTwoPage.getByText("Need 1 more player to start a game"),
+    secondPlayer.page.getByText("Need 1 more player to start a game"),
   ).toBeVisible();
 
-  const { context: playerThreeContext, page: playerThreePage } =
-    await createAuthenticatedContext(browser, playerThree, resolvedBaseURL);
-  await joinRoomFromInvite(playerThreePage, roomCode, playerThree);
+  const thirdPlayer = await createAuthenticatedContext(
+    browser,
+    playerThree,
+    resolvedBaseURL,
+  );
+  await joinRoomFromInvite(thirdPlayer.page, roomCode, playerThree);
 
   await expect(
-    playerThreePage.getByText("Waiting on host to start game..."),
+    thirdPlayer.page.getByText("Waiting on host to start game..."),
   ).toBeVisible();
   await expect(
-    hostPage.getByRole("button", { name: "Start Game" }),
+    host.page.getByRole("button", { name: "Start Game" }),
   ).toBeVisible();
 
-  await playerTwoContext.close();
-  await playerThreeContext.close();
-  await hostContext.close();
+  await closeAuthenticatedContexts(secondPlayer, thirdPlayer, host);
 });
