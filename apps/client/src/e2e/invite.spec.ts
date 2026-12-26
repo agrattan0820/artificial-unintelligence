@@ -42,3 +42,19 @@ test("should display join game form on invite page", async ({
 
   await hostContext.close();
 });
+
+test("should show a not-found page for an unknown invite code", async ({
+  page,
+}) => {
+  const response = await page.goto("/invite/does-not-exist");
+
+  expect(response?.status()).toBe(404);
+  await expect(
+    page.getByText(
+      "We couldn't find a room for that invite link. Check the code and try again.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Go to the Homepage" }),
+  ).toBeVisible();
+});

@@ -1,4 +1,5 @@
 import { getServerSession } from "next-auth";
+import { notFound } from "next/navigation";
 import type { Game } from "database";
 
 import { getRoomInfo } from "@ai/utils/queries";
@@ -10,6 +11,9 @@ export default async function Invite({ params }: PageProps<"/invite/[code]">) {
   const { code } = await params;
 
   const roomInfo = await getRoomInfo(code);
+  if (!roomInfo) {
+    notFound();
+  }
 
   const session = await getServerSession(authOptions());
 

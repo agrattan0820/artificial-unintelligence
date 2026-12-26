@@ -12,6 +12,7 @@ import {
   parseNonEmptyString,
   parsePositiveInt,
 } from "../parse";
+import { ReplicateRateLimitError } from "../helpers/replicate";
 
 export async function createGenerationsController(
   req: Request,
@@ -82,6 +83,15 @@ export async function replicateAIController(
 
     res.status(200).send({ result: replicateAIImages });
   } catch (error) {
+    if (error instanceof ReplicateRateLimitError) {
+      res.setHeader("Retry-After", String(error.retryAfterSeconds));
+      res.status(429).send({
+        error: error.message,
+        retryAfter: error.retryAfterSeconds,
+      });
+      return;
+    }
+
     next(error);
   }
 }
