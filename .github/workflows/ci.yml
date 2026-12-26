@@ -65,3 +65,105 @@ jobs:
 
    - name: 🧪 Test
      run: pnpm test
+
+ e2e:
+  name: Frontend E2E
+  timeout-minutes: 20
+  runs-on: ubuntu-latest
+  services:
+   postgres:
+    image: postgres:16
+    env:
+     POSTGRES_USER: postgres
+     POSTGRES_PASSWORD: postgres
+     POSTGRES_DB: artificial_unintelligence
+    ports:
+     - 5432:5432
+    options: >-
+     --health-cmd "pg_isready -U postgres"
+     --health-interval 10s
+     --health-timeout 5s
+     --health-retries 5
+   redis:
+    image: redis:7
+    ports:
+     - 6379:6379
+    options: >-
+     --health-cmd "redis-cli ping"
+     --health-interval 10s
+     --health-timeout 5s
+     --health-retries 5
+  env:
+   CI: true
+   E2E_TESTING: true
+   DATABASE_URL: postgresql://postgres:postgres@localhost:5432/artificial_unintelligence
+   POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/artificial_unintelligence
+   REDIS_URL: redis://localhost:6379
+   APP_URL: http://localhost:3000
+   NEXT_PUBLIC_API_URL: http://localhost:8080
+   NEXTAUTH_URL: http://localhost:3000
+   NEXTAUTH_SECRET: ci-e2e-only-not-a-production-secret
+
+  steps:
+   - name: 🏗 Check out code
+     uses: actions/checkout@v4
+
+   - uses: pnpm/action-setup@v4
+     with:
+      version: 11.6.0
+
+   - name: 🏗 Setup Node.js environment
+     uses: actions/setup-node@v4
+     with:
+      node-version: 24.14.1
+      cache: "pnpm"
+
+   - name: 👷 Install dependencies
+     run: pnpm install
+
+   - name: 🧱 Build database package
+     run: pnpm --filter database build
+
+   - name: 📀 Install Playwright Chromium
+     run: pnpm --filter client exec playwright install --with-deps chromium
+
+   - name: 🔐 Write local E2E environment files
+     run: |
+      cat > apps/server/.env <<EOF
+      PORT=8080
+      DATABASE_URL=${DATABASE_URL}
+      POSTGRES_URL=${POSTGRES_URL}
+      REDIS_URL=${REDIS_URL}
+      APP_URL=${APP_URL}
+      E2E_TESTING=true
+      EOF
+      cat > apps/client/.env.local <<EOF
+      NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+      DATABASE_URL=${DATABASE_URL}
+      POSTGRES_URL=${POSTGRES_URL}
+      E2E_TESTING=true
+      NEXTAUTH_URL=${NEXTAUTH_URL}
+      NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+      EOF
+      cat > packages/database/.env <<EOF
+      DATABASE_URL=${DATABASE_URL}
+      POSTGRES_URL=${POSTGRES_URL}
+      EOF
+
+   - name: 🛢 Run database migrations
+     run: |
+      sudo apt-get update
+      sudo apt-get install -y postgresql-client
+      pnpm --filter database db:migrate:run
+      psql "$DATABASE_URL" -tAc "SELECT 1 FROM information_schema.tables WHERE table_name='users'" | grep -q 1
+
+   - name: 🎭 Run Playwright E2E tests
+     run: pnpm test:e2e
+
+   - name: 📎 Upload Playwright traces
+     if: failure()
+     uses: actions/upload-artifact@v4
+     with:
+      name: playwright-traces
+      path: apps/client/test-results
+      if-no-files-found: ignore

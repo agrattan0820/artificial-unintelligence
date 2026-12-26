@@ -1,109 +1,78 @@
-import { test, expect } from "@playwright/test";
-import { createAuthenticatedContext } from "./helpers/create-authenticated-context";
+import { expect, test } from "./fixtures";
+import {
+  closeAuthenticatedContexts,
+  createAuthenticatedContext,
+} from "./helpers/create-authenticated-context";
+import { uniqueNickname } from "./helpers/nicknames";
+import { hostRoom, joinRoomFromInvite } from "./helpers/room";
 
-test("should have the nickname input", async ({ page }) => {
+test("shows the nickname form for a signed-in player", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#nickname")).toBeVisible();
+  await expect(page.locator("#nickname")).toHaveValue("TestPlayer");
+  await expect(page.getByRole("button", { name: "Host Game" })).toBeVisible();
 });
 
-test("should enforce nickname max length of 15 characters", async ({
-  page,
-}) => {
+test("enforces a 15 character nickname limit", async ({ page }) => {
   await page.goto("/");
 
   const nicknameInput = page.locator("#nickname");
-  await expect(nicknameInput).toHaveAttribute("maxlength", "15");
-
   await nicknameInput.fill("ThisIsAVeryLongNickname");
   await expect(nicknameInput).toHaveValue("ThisIsAVeryLong");
 });
 
-test("should require nickname before hosting", async ({ page }) => {
-  await page.goto("/");
+test("hosts a room from the homepage", async ({ browser, baseURL }) => {
+  const resolvedBaseURL = baseURL ?? "http://localhost:3000";
+  const nickname = uniqueNickname("Host");
+  const session = await createAuthenticatedContext(
+    browser,
+    nickname,
+    resolvedBaseURL,
+  );
 
-  const nicknameInput = page.locator("#nickname");
-  await expect(nicknameInput).toHaveAttribute("required", "");
+  await hostRoom(session.page, nickname);
+
+  await expect(session.page.getByText(nickname)).toBeVisible();
+  await expect(session.page.getByText("host", { exact: true })).toBeVisible();
+  await expect(
+    session.page.getByRole("button", { name: "Invite Players" }),
+  ).toBeVisible();
+
+  await closeAuthenticatedContexts(session);
 });
 
-test("should be able to host a room", async ({ page }) => {
-  await page.goto("/");
-
-  const nicknameInput = page.locator("#nickname");
-  await nicknameInput.fill("Big Al");
-  await expect(nicknameInput).toHaveValue("Big Al");
-
-  const submitButton = page.getByRole("button", {
-    name: "Host Game",
-  });
-  await expect(submitButton).toBeVisible();
-  await submitButton.click();
-
-  await expect(page).toHaveURL(/room/);
-});
-
-test("multiple users should be able to join a room", async ({
+test("lets multiple signed-in players join a hosted room", async ({
   browser,
   baseURL,
 }) => {
-  const baseUrl = baseURL ?? "http://localhost:3000";
+  const resolvedBaseURL = baseURL ?? "http://localhost:3000";
+  const hostName = uniqueNickname("Al");
+  const bobName = uniqueNickname("Bob");
+  const billName = uniqueNickname("Bill");
 
-  // Create three authenticated users
-  const { context: bigAlContext, page: bigAlPage } =
-    await createAuthenticatedContext(browser, "Big Al", baseUrl);
-  const { context: bobContext, page: bobPage } =
-    await createAuthenticatedContext(browser, "Bob", baseUrl);
-  const { context: billContext, page: billPage } =
-    await createAuthenticatedContext(browser, "Bill", baseUrl);
+  const host = await createAuthenticatedContext(
+    browser,
+    hostName,
+    resolvedBaseURL,
+  );
+  const bob = await createAuthenticatedContext(
+    browser,
+    bobName,
+    resolvedBaseURL,
+  );
+  const bill = await createAuthenticatedContext(
+    browser,
+    billName,
+    resolvedBaseURL,
+  );
 
-  // Big Al hosts a game
-  const bigAlNicknameInput = bigAlPage.locator("#nickname");
-  await bigAlNicknameInput.fill("Big Al");
-  await expect(bigAlNicknameInput).toHaveValue("Big Al");
+  const roomCode = await hostRoom(host.page, hostName);
+  await joinRoomFromInvite(bob.page, roomCode, bobName);
+  await joinRoomFromInvite(bill.page, roomCode, billName);
 
-  const bigAlSubmitButton = bigAlPage.getByRole("button", {
-    name: "Host Game",
-  });
-  await expect(bigAlSubmitButton).toBeVisible();
-  await bigAlSubmitButton.click();
+  await expect(host.page.getByText(bobName)).toBeVisible();
+  await expect(host.page.getByText(billName)).toBeVisible();
+  await expect(host.page.getByText("3 / 8 Players")).toBeVisible();
 
-  await expect(bigAlPage).toHaveURL(/room/, { timeout: 15000 });
-
-  // Grab invite link for room
-  await expect(bigAlPage.locator("#inviteLink")).toHaveText(/invite/);
-  const inviteURL = await bigAlPage.locator("#inviteLink").textContent();
-  expect(inviteURL).toBeTruthy();
-
-  if (inviteURL) {
-    // The invite link text is displayed without the protocol prefix,
-    // so we need to add it back
-    const fullInviteURL = `http://${inviteURL}`;
-
-    // Bob joins
-    await bobPage.goto(fullInviteURL);
-    const bobNicknameInput = bobPage.locator("#nickname");
-    await bobNicknameInput.fill("Bob");
-    await expect(bobNicknameInput).toHaveValue("Bob");
-    const bobSubmitButton = bobPage.getByRole("button", {
-      name: "Join Game",
-    });
-    await expect(bobSubmitButton).toBeVisible();
-    await bobSubmitButton.click();
-    await expect(bobPage).toHaveURL(/room/, { timeout: 15000 });
-
-    // Bill joins
-    await billPage.goto(fullInviteURL);
-    const billNicknameInput = billPage.locator("#nickname");
-    await billNicknameInput.fill("Bill");
-    await expect(billNicknameInput).toHaveValue("Bill");
-    const billSubmitButton = billPage.getByRole("button", {
-      name: "Join Game",
-    });
-    await expect(billSubmitButton).toBeVisible();
-    await billSubmitButton.click();
-    await expect(billPage).toHaveURL(/room/, { timeout: 15000 });
-  }
-
-  await bigAlContext.close();
-  await bobContext.close();
-  await billContext.close();
+  await closeAuthenticatedContexts(host, bob, bill);
 });

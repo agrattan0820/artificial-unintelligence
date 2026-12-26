@@ -38,7 +38,9 @@
     },
     "lint": {
       "env": [
-        "E2E_TESTING"
+        "CI",
+        "E2E_TESTING",
+        "PLAYWRIGHT_BASE_URL"
       ]
     },
     "typecheck": {},
