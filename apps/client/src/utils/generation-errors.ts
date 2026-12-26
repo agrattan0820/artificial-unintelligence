@@ -40,10 +40,6 @@ export function parseRetryAfterHeader(
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
-export function shouldCaptureImageGenerationFailure(status: number): boolean {
-  return status !== 429;
-}
-
 export function shouldTreatRoomInfoAsMissing(status: number): boolean {
   return status === 404;
 }

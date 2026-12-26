@@ -128,6 +128,30 @@ describe("withReplicateRateLimitRetry", () => {
     expect(sleep).toHaveBeenCalledTimes(2);
   });
 
+  test("stops instead of retrying when retry_after is longer than the wait budget", async () => {
+    const operation = jest.fn(() =>
+      Promise.reject(createRateLimitError({ retryAfterBody: 30 })),
+    );
+    const sleep = jest.fn((ms: number) => {
+      expect(ms).toBeGreaterThanOrEqual(0);
+      return Promise.resolve();
+    });
+
+    await expect(
+      withReplicateRateLimitRetry({
+        operation,
+        maxDelayMs: 15_000,
+        sleep,
+      }),
+    ).rejects.toMatchObject({
+      name: "ReplicateRateLimitError",
+      retryAfterSeconds: 30,
+    });
+
+    expect(operation).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
   test("does not retry non-rate-limit errors", async () => {
     const operation = jest.fn(() => Promise.reject(new Error("upstream down")));
     const sleep = jest.fn((ms: number) => {

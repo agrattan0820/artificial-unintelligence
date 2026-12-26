@@ -6,7 +6,6 @@ import {
   isImageGenerationRateLimitError,
   parseRetryAfterHeader,
   parseRetryAfterSeconds,
-  shouldCaptureImageGenerationFailure,
   shouldTreatRoomInfoAsMissing,
 } from "./generation-errors";
 
@@ -23,11 +22,6 @@ describe("image generation rate-limit helpers", () => {
     expect(parseRetryAfterHeader(null)).toBeUndefined();
     expect(parseRetryAfterSeconds({ retryAfter: 5 })).toBe(5);
     expect(parseRetryAfterSeconds({ retryAfter: "5" })).toBeUndefined();
-  });
-
-  test("does not report expected 429 responses", () => {
-    expect(shouldCaptureImageGenerationFailure(429)).toBe(false);
-    expect(shouldCaptureImageGenerationFailure(500)).toBe(true);
   });
 
   test("builds a retry message for players", () => {
