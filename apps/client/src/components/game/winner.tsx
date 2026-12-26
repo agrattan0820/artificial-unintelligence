@@ -1,17 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import {
-  motion,
-  animate,
-  useMotionValue,
-  useTransform,
-  AnimationPlaybackControls,
-} from "framer-motion";
+import type { AnimationPlaybackControls } from "framer-motion";
+import { motion, animate, useMotionValue, useTransform } from "framer-motion";
 import { useEffect, useMemo } from "react";
 
 import Crown from "@ai/images/crown.webp";
-import { GetGameLeaderboardResponse } from "@ai/utils/queries";
+import type { GetGameLeaderboardResponse } from "@ai/utils/queries";
 
 type WinnerProps = {
   leaderboard: GetGameLeaderboardResponse | undefined;

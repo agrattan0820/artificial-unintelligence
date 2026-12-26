@@ -1,4 +1,4 @@
-import { Session } from "next-auth";
+import type { Session } from "next-auth";
 import Menu from "./menu";
 import Friend from "./game/friend";
 import Link from "next/link";

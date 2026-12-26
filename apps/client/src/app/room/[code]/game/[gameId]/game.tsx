@@ -1,18 +1,20 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useState } from "react";
-import type { EventFrom, SnapshotFrom } from "xstate";
+import type { SnapshotFrom } from "xstate";
 import { useMachine } from "@xstate/react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
+import type { GameInfo, UserVote } from "@ai/utils/queries";
+import { getFaceOffs, getLeaderboardById } from "@ai/utils/queries";
 import {
-  GameInfo,
-  RoomInfo,
-  UserVote,
-  getFaceOffs,
-  getLeaderboardById,
-} from "@ai/utils/queries";
+  parseGameId,
+  parseRoomInfo,
+  parseServerEvent,
+  parseSubmittedPlayers,
+  parseUserVoteList,
+} from "@ai/utils/parse";
 import {
   CurrentGameComponent,
   gameMachine,
@@ -22,6 +24,7 @@ import { cn } from "@ai/utils/cn";
 import type { Session } from "next-auth";
 import Menu from "@ai/components/menu";
 import useIsMounted from "@ai/utils/hooks/use-is-mounted";
+import * as Sentry from "@sentry/nextjs";
 
 // ! ----------> TYPES <----------
 
@@ -86,14 +89,18 @@ export default function Game({ gameInfo, session }: GameProps) {
 
   // State machine
   const [state, send, actor] = useMachine(gameMachine, {
-    snapshot: serverState,
+    ...(serverState === undefined ? {} : { snapshot: serverState }),
     input: {
       playerCount: gameInfo.players.length,
     },
   });
 
-  const handleRoomState = (roomInfo: RoomInfo) => {
-    setHostId(roomInfo.hostId);
+  const handleRoomState = (payload: unknown) => {
+    try {
+      setHostId(parseRoomInfo(payload).hostId);
+    } catch (error) {
+      Sentry.captureException(error);
+    }
   };
 
   // Send updated state to server
@@ -104,24 +111,32 @@ export default function Game({ gameInfo, session }: GameProps) {
         state: JSON.stringify(actor.getPersistedSnapshot()),
         gameId: gameInfo.game.id,
         round: state.context.round,
-        completedAt: state.matches("leaderboard")
-          ? new Date().toISOString()
-          : undefined,
+        ...(state.matches("leaderboard")
+          ? { completedAt: new Date().toISOString() }
+          : {}),
       });
     }
   }, [actor, gameInfo.game.id, socket, state]);
 
   // Receive state changes from server
   const handleServerEvent = useCallback(
-    (event: EventFrom<typeof gameMachine>) => {
-      send(event);
+    (event: unknown) => {
+      try {
+        send(parseServerEvent(event));
+      } catch (error) {
+        Sentry.captureException(error);
+      }
     },
     [send],
   );
 
   // Update which players have submitted their generations
-  const handleOnSubmittedPlayers = (players: string[]) => {
-    setSubmittedPlayerIds(new Set(players));
+  const handleOnSubmittedPlayers = (players: unknown) => {
+    try {
+      setSubmittedPlayerIds(new Set(parseSubmittedPlayers(players)));
+    } catch (error) {
+      Sentry.captureException(error);
+    }
   };
 
   const gameId = gameInfo.game.id;
@@ -150,15 +165,26 @@ export default function Game({ gameInfo, session }: GameProps) {
       : undefined;
 
   // Update which players have voted for the current face off
-  const handleVotedPlayers = (votes: UserVote[]) => {
-    setVotedPlayers(votes);
+  const handleVotedPlayers = (votes: unknown) => {
+    try {
+      setVotedPlayers(parseUserVoteList(votes));
+    } catch (error) {
+      Sentry.captureException(error);
+    }
   };
 
   // Handle "play another game" request from server
   const handlePlayAnotherGame = useCallback(
-    (gameId: number) => {
-      send({ type: "NEXT" });
-      router.push(`/room/${gameInfo.game.roomCode}/game/${String(gameId)}`);
+    (gameIdValue: unknown) => {
+      try {
+        const nextGameId = parseGameId(gameIdValue);
+        send({ type: "NEXT" });
+        router.push(
+          `/room/${gameInfo.game.roomCode}/game/${String(nextGameId)}`,
+        );
+      } catch (error) {
+        Sentry.captureException(error);
+      }
     },
     [gameInfo.game.roomCode, router, send],
   );
@@ -198,7 +224,11 @@ export default function Game({ gameInfo, session }: GameProps) {
         </div>
         {isMounted ? (
           <CurrentGameComponent
-            key={state.value as string}
+            key={
+              typeof state.value === "string"
+                ? state.value
+                : JSON.stringify(state.value)
+            }
             gameInfo={gameInfo}
             state={state}
             send={send}

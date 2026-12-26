@@ -1,18 +1,14 @@
-import type { EventFrom } from "xstate";
-import { Socket, io } from "socket.io-client";
-
-import type { RoomInfo, UserVote } from "@ai/utils/queries";
-import { gameMachine } from "@ai/components/game/game-machine";
+import { io, type Socket } from "socket.io-client";
 
 export interface ServerToClientEvents {
-  message: (str: string) => void;
-  roomState: (roomInfo: RoomInfo) => void;
-  startGame: (gameId: number) => void;
-  playAnotherGame: (gameId: number) => void;
-  serverEvent: (event: EventFrom<typeof gameMachine>) => void;
-  submittedPlayers: (players: string[]) => void;
-  votedPlayers: (votes: UserVote[]) => void;
-  error: (str: string) => void;
+  message: (str: unknown) => void;
+  roomState: (roomInfo: unknown) => void;
+  startGame: (gameId: unknown) => void;
+  playAnotherGame: (gameId: unknown) => void;
+  serverEvent: (event: unknown) => void;
+  submittedPlayers: (players: unknown) => void;
+  votedPlayers: (votes: unknown) => void;
+  error: (str: unknown) => void;
 }
 
 export interface ClientToServerEvents {
@@ -25,7 +21,6 @@ export interface ClientToServerEvents {
     completedAt?: string;
   }) => void;
   initiatePlayAnotherGame: (code: string) => void;
-  testEvent: (code: string) => void;
   generationSubmitted: (data: {
     generationId: number;
     gameId: number;

@@ -1,11 +1,6 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
-import {
-  db,
-  NewQuestionToGame,
-  User,
-  questions,
-  questionsToGames,
-} from "database";
+import type { NewQuestionToGame, User } from "database";
+import { db, questions, questionsToGames } from "database";
 import { prepareQuestionsForGame } from "../helpers/questions";
 
 async function createQuestionsToGames(data: NewQuestionToGame[]) {

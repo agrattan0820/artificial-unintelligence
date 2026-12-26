@@ -5,14 +5,15 @@
 
 import { useContext } from "react";
 import Image from "next/image";
-import { EventFrom, StateFrom } from "xstate";
+import type { EventFrom, StateFrom } from "xstate";
 import { BsTrophy } from "react-icons/bs";
-import { motion, Variants } from "framer-motion";
+import type { Variants } from "framer-motion";
+import { motion, stagger } from "framer-motion";
 import type { Session } from "next-auth";
 
 import Crown from "@ai/images/crown.webp";
-import { GameInfo, GetGameLeaderboardResponse } from "@ai/utils/queries";
-import { gameMachine } from "./game-machine";
+import type { GameInfo, GetGameLeaderboardResponse } from "@ai/utils/queries";
+import type { gameMachine } from "./game-machine";
 import { LinkButton, SecondaryButton } from "../button";
 import { SocketContext } from "@ai/utils/socket-provider";
 import { FiDownload, FiPlay } from "react-icons/fi";
@@ -43,7 +44,7 @@ const Leaderboard = ({
       transition: {
         delay: 1,
         when: "beforeChildren",
-        staggerChildren: 0.3,
+        delayChildren: stagger(0.3),
       },
     },
   };

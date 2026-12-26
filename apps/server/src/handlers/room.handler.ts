@@ -9,51 +9,56 @@ import {
   updateRoomHost,
 } from "../services/room.service";
 import { getSocketHandshakeAuth, handleSocketError } from "../utils";
+import { parseConnectToRoom, parseLeaveRoom } from "../parse";
 import redis from "../redis";
 
 export function roomSocketHandlers(
   _io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
-  socket.on("connectToRoom", async (data) => {
-    const { userId, code } = data;
-    if (userId && code) {
-      try {
-        let roomInfo = await getRoom({ code });
+  socket.on("connectToRoom", async (payload) => {
+    let code: string | undefined;
+    try {
+      const data = parseConnectToRoom(payload);
+      code = data.code;
+      const { userId } = data;
+      let roomInfo = await getRoom({ code });
 
-        if (!roomInfo) {
-          socket.emit("message", `Unable to connect to room`);
-          return;
-        }
-
-        const playerInRoom = roomInfo.players.some(
-          (player) => player.id === userId,
-        );
-
-        if (roomInfo.players.length >= 8 && !playerInRoom) {
-          socket.emit("message", "Room is full, unable to join");
-          return;
-        }
-
-        if (!playerInRoom) {
-          await joinRoom({ userId: userId, code });
-          roomInfo = await getRoom({ code });
-        }
-
-        if (!roomInfo) {
-          throw new Error("Unable to get room info after join");
-        }
-
-        await socket.join(code);
-        socket.to(code).emit("roomState", roomInfo);
-      } catch (error) {
-        if (error instanceof Error) handleSocketError(error, socket, code);
+      if (!roomInfo) {
+        socket.emit("message", `Unable to connect to room`);
+        return;
       }
+
+      const playerInRoom = roomInfo.players.some(
+        (player) => player.id === userId,
+      );
+
+      if (roomInfo.players.length >= 8 && !playerInRoom) {
+        socket.emit("message", "Room is full, unable to join");
+        return;
+      }
+
+      if (!playerInRoom) {
+        await joinRoom({ userId: userId, code });
+        roomInfo = await getRoom({ code });
+      }
+
+      if (!roomInfo) {
+        throw new Error("Unable to get room info after join");
+      }
+
+      await socket.join(code);
+      socket.to(code).emit("roomState", roomInfo);
+    } catch (error) {
+      if (error instanceof Error) handleSocketError(error, socket, code);
     }
   });
 
-  socket.on("leaveRoom", async ({ userId, code }) => {
+  socket.on("leaveRoom", async (payload) => {
+    let code: string | undefined;
     try {
+      const { userId, code: roomCode } = parseLeaveRoom(payload);
+      code = roomCode;
       await leaveRoom({ userId, code });
       const roomInfo = await getRoom({ code });
 

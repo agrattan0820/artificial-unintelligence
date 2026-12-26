@@ -1,6 +1,7 @@
 "use client";
 
-import { SubmitEventHandler, useState } from "react";
+import type { SubmitEventHandler } from "react";
+import { useState } from "react";
 import type { Session } from "next-auth";
 import { signIn } from "next-auth/react";
 import toast from "react-hot-toast";
@@ -8,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { FiPlay } from "react-icons/fi";
 
 import Button, { LinkSecondaryButton, SecondaryButton } from "./button";
-import { RoomInfo } from "@ai/utils/queries";
+import type { RoomInfo } from "@ai/utils/queries";
 import Input from "./input";
 import Ellipsis from "./ellipsis";
 import useIsMounted from "@ai/utils/hooks/use-is-mounted";

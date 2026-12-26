@@ -1,5 +1,6 @@
 import { and, eq, gt } from "drizzle-orm";
 import { db, sessions, users } from "database";
+import { requireFirst } from "../utils";
 
 export async function updateUserNickname({
   userId,
@@ -14,7 +15,7 @@ export async function updateUserNickname({
     .where(eq(users.id, userId))
     .returning();
 
-  return updatedUser[0];
+  return requireFirst(updatedUser, "Failed to update user nickname");
 }
 
 export async function checkUserSession({
@@ -41,5 +42,5 @@ export async function deleteUser({ userId }: { userId: string }) {
     .where(eq(users.id, userId))
     .returning();
 
-  return deletedUser[0];
+  return requireFirst(deletedUser, "Failed to delete user");
 }

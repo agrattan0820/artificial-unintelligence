@@ -3,7 +3,7 @@ import { describe, expect, test } from "@jest/globals";
 import type { Generation } from "database";
 
 import { calculateVotePoints, createVoteMap } from "../helpers/votes";
-import { UserVote } from "../types";
+import type { UserVote } from "../types";
 
 describe("calculateVotePoints", () => {
   test("expects to add 500 points with 50% of the votes", () => {

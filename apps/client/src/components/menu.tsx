@@ -18,6 +18,7 @@ import {
   FiUser,
 } from "react-icons/fi";
 import { useStickyState } from "@ai/utils/hooks/use-sticky-state";
+import { parseBooleanStickyValue } from "@ai/utils/parse";
 import Link from "next/link";
 
 type MenuProps = {
@@ -28,7 +29,11 @@ type MenuProps = {
 const Menu = ({ session, roomCode }: MenuProps) => {
   const socket = useContext(SocketContext);
   const [showMenu, setShowMenu] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useStickyState(true, "soundEnabled");
+  const [soundEnabled, setSoundEnabled] = useStickyState(
+    true,
+    "soundEnabled",
+    parseBooleanStickyValue,
+  );
 
   const menuRef = useRef<HTMLElement>(null);
   useClickAway(menuRef, () => {

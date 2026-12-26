@@ -4,7 +4,7 @@
 import Button, { SecondaryButton } from "./button";
 import { useRef } from "react";
 import { FiX } from "react-icons/fi";
-import { Session } from "next-auth";
+import type { Session } from "next-auth";
 import { signOut } from "next-auth/react";
 import * as Sentry from "@sentry/nextjs";
 import { deleteUser } from "@ai/utils/queries";

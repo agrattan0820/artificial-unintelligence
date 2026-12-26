@@ -4,6 +4,7 @@ import {
   getGamePageInfo,
   getLeaderboardById,
 } from "../services/game.service";
+import { parsePositiveInt } from "../parse";
 
 export async function getGameInfoController(
   req: Request<{ id: string }>,
@@ -11,7 +12,7 @@ export async function getGameInfoController(
   next: NextFunction,
 ) {
   try {
-    const gameId = Number(req.params.id);
+    const gameId = parsePositiveInt(req.params.id, "id");
 
     const initialGameInfo = await getGameInfo({ gameId });
 
@@ -39,7 +40,7 @@ export async function getLeaderboardByIdController(
   next: NextFunction,
 ) {
   try {
-    const id = Number.parseInt(req.params.id);
+    const id = parsePositiveInt(req.params.id, "id");
 
     const leaderboard = await getLeaderboardById({ gameId: id });
 

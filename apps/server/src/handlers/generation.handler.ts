@@ -8,13 +8,15 @@ import {
   setGenerationAsSubmitted,
 } from "../services/generation.service";
 import { getGameInfo } from "../services/game.service";
+import { parseGenerationSubmitted } from "../parse";
 
 export function generationSocketHandlers(
   _io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
-  socket.on("generationSubmitted", async (data) => {
+  socket.on("generationSubmitted", async (payload) => {
     try {
+      const data = parseGenerationSubmitted(payload);
       const gameInfo = await getGameInfo({ gameId: data.gameId });
 
       if (!gameInfo) {

@@ -1,15 +1,10 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import {
-  db,
-  NewGeneration,
-  generations,
-  questions,
-  questionsToGames,
-  users,
-} from "database";
+import type { NewGeneration } from "database";
+import { db, generations, questions, questionsToGames, users } from "database";
 import { replicate } from "../replicate";
 import type { GameRoundGeneration, QuestionGenerations } from "../types";
 import { isReplicateImageOutput } from "../helpers/generations";
+import { requireFirst } from "../utils";
 
 export { filterFaceOffGenerationsByQuestionId } from "../helpers/generations";
 
@@ -178,7 +173,7 @@ export async function createGeneration(data: NewGeneration) {
     })
     .returning();
 
-  return newGeneration[0];
+  return requireFirst(newGeneration, "Failed to create generation");
 }
 
 export async function getGenerationCount({
@@ -217,7 +212,7 @@ export async function setGenerationAsSubmitted({
     .where(eq(generations.id, generationId))
     .returning();
 
-  return updatedGenerations[0];
+  return requireFirst(updatedGenerations, "Failed to submit generation");
 }
 
 export async function getReplicateAIImages({
