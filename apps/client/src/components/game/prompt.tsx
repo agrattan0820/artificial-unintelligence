@@ -15,6 +15,10 @@ import { FiHelpCircle, FiX } from "react-icons/fi";
 import useSound from "use-sound";
 import type { Session } from "next-auth";
 import { captureException } from "@sentry/nextjs";
+import {
+  getImageGenerationRateLimitMessage,
+  isImageGenerationRateLimitError,
+} from "@ai/utils/generation-errors";
 
 import Button, { SecondaryButton } from "@ai/components/button";
 import Ellipsis from "@ai/components/ellipsis";
@@ -127,7 +131,7 @@ const Prompt = ({
 
         console.timeEnd("Execution Time");
 
-        if (!images || !Array.isArray(images) || images.length !== 2) {
+        if (!Array.isArray(images) || images.length !== 2) {
           throw new Error(
             "Images wasn't defined or the incorrect amount of images were returned",
           );
@@ -169,8 +173,14 @@ const Prompt = ({
         );
       } catch (error) {
         console.error("Images were unable to be generated");
-        toast.error("I'm afraid I don't know how to process such a request.");
-        captureException(error);
+        if (isImageGenerationRateLimitError(error)) {
+          toast.error(
+            getImageGenerationRateLimitMessage(error.retryAfterSeconds),
+          );
+        } else {
+          toast.error("I'm afraid I don't know how to process such a request.");
+          captureException(error);
+        }
       } finally {
         setLoading(false);
       }
