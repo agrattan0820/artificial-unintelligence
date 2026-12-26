@@ -27,9 +27,6 @@ Sentry.init({
     frameContextLines: 7,
   },
 
-  // Enable logs to be sent to Sentry
-  enableLogs: true,
-
   // Adjust this value in production, or use tracesSampler for greater control
   tracesSampleRate: process.env.NODE_ENV === "production" ? 0.5 : 1,
 
