@@ -4,7 +4,7 @@ import { describe, expect, test } from "@jest/globals";
 import {
   filterFaceOffGenerationsByQuestionId,
   isReplicateImageOutput,
-} from "../services/generation.service";
+} from "../helpers/generations";
 import type { GameRoundGeneration } from "../types";
 
 describe("filterGameRoundGenerationsByQuestionId", () => {

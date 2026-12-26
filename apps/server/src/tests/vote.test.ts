@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { describe, expect, test } from "@jest/globals";
 import type { Generation } from "database";
 
-import { calculateVotePoints, createVoteMap } from "../services/vote.service";
+import { calculateVotePoints, createVoteMap } from "../helpers/votes";
 import { UserVote } from "../types";
 
 describe("calculateVotePoints", () => {

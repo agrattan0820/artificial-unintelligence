@@ -2,7 +2,7 @@ import crypto from "crypto";
 import type { User } from "database";
 import { describe, expect, test } from "@jest/globals";
 
-import { prepareQuestionsForGame } from "../services/question.service";
+import { prepareQuestionsForGame } from "../helpers/questions";
 
 describe("prepareQuestionsForGame", () => {
   test("expects to contain questions with a randomized ordering of players", () => {

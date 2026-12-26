@@ -11,6 +11,8 @@ import {
 import { and, eq } from "drizzle-orm";
 import { requireFirst } from "../utils";
 
+export { findNextHost } from "../helpers/rooms";
+
 export async function createRoom({ hostId }: { hostId: string }) {
   let roomCode = crypto.randomBytes(4).toString("hex");
 
@@ -133,16 +135,4 @@ export async function updateRoomHost({
     .returning();
 
   return updatedRoomInfo[0];
-}
-
-export function findNextHost({
-  prevHostId,
-  players,
-}: {
-  prevHostId: string | null;
-  players: User[];
-}) {
-  const nextHost = players.find((player) => player.id !== prevHostId);
-
-  return nextHost;
 }

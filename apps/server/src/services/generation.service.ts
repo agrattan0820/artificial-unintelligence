@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import {
   db,
-  Generation,
   NewGeneration,
   generations,
   questions,
@@ -10,6 +9,9 @@ import {
 } from "database";
 import { replicate } from "../replicate";
 import type { GameRoundGeneration, QuestionGenerations } from "../types";
+import { isReplicateImageOutput } from "../helpers/generations";
+
+export { filterFaceOffGenerationsByQuestionId } from "../helpers/generations";
 
 export async function getGameRoundGenerations({
   gameId,
@@ -179,27 +181,6 @@ export async function createGeneration(data: NewGeneration) {
   return newGeneration[0];
 }
 
-export function filterFaceOffGenerationsByQuestionId({
-  questionId,
-  faceOffGenerations,
-}: {
-  questionId: number;
-  faceOffGenerations: GameRoundGeneration[];
-}) {
-  const filteredGenerations = faceOffGenerations.reduce<Generation[]>(
-    (acc, curr) => {
-      if (curr.question.id === questionId) {
-        acc.push(curr.generation);
-      }
-
-      return acc;
-    },
-    [],
-  );
-
-  return filteredGenerations;
-}
-
 export async function getGenerationCount({
   gameId,
   userId,
@@ -237,33 +218,6 @@ export async function setGenerationAsSubmitted({
     .returning();
 
   return updatedGenerations[0];
-}
-
-// Replicate SDK v1.x returns FileOutput objects (ReadableStream with url() method)
-// See: https://github.com/replicate/replicate-javascript#file-outputs
-interface FileOutput extends ReadableStream {
-  url(): URL;
-  blob(): Promise<Blob>;
-}
-
-function isFileOutput(value: unknown): value is FileOutput {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "url" in value &&
-    typeof value.url === "function"
-  );
-}
-
-export function isReplicateImageOutput(
-  res: unknown,
-): res is [FileOutput, FileOutput] {
-  return (
-    Array.isArray(res) &&
-    res.length === 2 &&
-    isFileOutput(res[0]) &&
-    isFileOutput(res[1])
-  );
 }
 
 export async function getReplicateAIImages({
