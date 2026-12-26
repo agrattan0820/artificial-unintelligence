@@ -1,6 +1,4 @@
-const DEFAULT_RETRY_AFTER_MS = 7_000;
-const DEFAULT_MAX_ATTEMPTS = 3;
-const DEFAULT_MAX_DELAY_MS = 15_000;
+const DEFAULT_RETRY_AFTER_SECONDS = 7;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -49,24 +47,7 @@ function parsePositiveNumber(value: string): number | undefined {
   return parsed;
 }
 
-export class ReplicateRateLimitError extends Error {
-  readonly status = 429;
-  readonly retryAfterSeconds: number;
-
-  constructor(retryAfterSeconds: number, cause?: unknown) {
-    super("Image generation is rate limited. Please try again shortly.", {
-      cause,
-    });
-    this.name = "ReplicateRateLimitError";
-    this.retryAfterSeconds = retryAfterSeconds;
-  }
-}
-
 export function isReplicateRateLimitError(error: unknown): boolean {
-  if (error instanceof ReplicateRateLimitError) {
-    return true;
-  }
-
   const response = getErrorResponse(error);
   if (response?.status === 429) {
     return true;
@@ -75,9 +56,9 @@ export function isReplicateRateLimitError(error: unknown): boolean {
   return error instanceof Error && /status 429\b/.test(error.message);
 }
 
-export function getReplicateRetryAfterMs(
+export function getReplicateRetryAfterSeconds(
   error: unknown,
-  fallbackMs = DEFAULT_RETRY_AFTER_MS,
+  fallbackSeconds = DEFAULT_RETRY_AFTER_SECONDS,
 ): number {
   const response = getErrorResponse(error);
   const retryAfterHeader = getHeaderValue(response?.headers, "Retry-After");
@@ -85,12 +66,15 @@ export function getReplicateRetryAfterMs(
   if (retryAfterHeader) {
     const retryAfterSeconds = parsePositiveNumber(retryAfterHeader);
     if (retryAfterSeconds !== undefined) {
-      return Math.ceil(retryAfterSeconds * 1000);
+      return Math.max(Math.ceil(retryAfterSeconds), 1);
     }
 
     const retryAfterDate = new Date(retryAfterHeader);
     if (!Number.isNaN(retryAfterDate.getTime())) {
-      return Math.max(retryAfterDate.getTime() - Date.now(), 0);
+      return Math.max(
+        Math.ceil((retryAfterDate.getTime() - Date.now()) / 1000),
+        1,
+      );
     }
   }
 
@@ -99,7 +83,7 @@ export function getReplicateRetryAfterMs(
     if (jsonMatch?.[1]) {
       const retryAfterSeconds = parsePositiveNumber(jsonMatch[1]);
       if (retryAfterSeconds !== undefined) {
-        return Math.ceil(retryAfterSeconds * 1000);
+        return Math.max(Math.ceil(retryAfterSeconds), 1);
       }
     }
 
@@ -107,62 +91,10 @@ export function getReplicateRetryAfterMs(
     if (resetsMatch?.[1]) {
       const retryAfterSeconds = parsePositiveNumber(resetsMatch[1]);
       if (retryAfterSeconds !== undefined) {
-        return Math.ceil(retryAfterSeconds * 1000);
+        return Math.max(Math.ceil(retryAfterSeconds), 1);
       }
     }
   }
 
-  return fallbackMs;
-}
-
-function defaultSleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
-export async function withReplicateRateLimitRetry<T>({
-  operation,
-  maxAttempts = DEFAULT_MAX_ATTEMPTS,
-  maxDelayMs = DEFAULT_MAX_DELAY_MS,
-  sleep = defaultSleep,
-}: {
-  operation: () => Promise<T>;
-  maxAttempts?: number;
-  maxDelayMs?: number;
-  sleep?: (ms: number) => Promise<void>;
-}): Promise<T> {
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      return await operation();
-    } catch (error) {
-      lastError = error;
-
-      const delayMs = getReplicateRetryAfterMs(error);
-      if (
-        !isReplicateRateLimitError(error) ||
-        attempt === maxAttempts ||
-        delayMs > maxDelayMs
-      ) {
-        break;
-      }
-
-      await sleep(delayMs);
-    }
-  }
-
-  if (isReplicateRateLimitError(lastError)) {
-    throw new ReplicateRateLimitError(
-      Math.max(Math.ceil(getReplicateRetryAfterMs(lastError) / 1000), 1),
-      lastError,
-    );
-  }
-
-  if (lastError instanceof Error) {
-    throw lastError;
-  }
-
-  throw new Error("Replicate request failed");
+  return fallbackSeconds;
 }
