@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import type { User } from "database";
-import { describe, expect, test } from "@jest/globals";
+import { describe, expect, test } from "vitest";
 
 import { prepareQuestionsForGame } from "../helpers/questions";
 
