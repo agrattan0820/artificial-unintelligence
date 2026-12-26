@@ -10,7 +10,6 @@ import {
 import { replicate } from "../replicate";
 import type { GameRoundGeneration, QuestionGenerations } from "../types";
 import { isReplicateImageOutput } from "../helpers/generations";
-import { withReplicateRateLimitRetry } from "../helpers/replicate";
 
 export { filterFaceOffGenerationsByQuestionId } from "../helpers/generations";
 
@@ -226,21 +225,18 @@ export async function getReplicateAIImages({
 }: {
   prompt: string;
 }): Promise<[string, string]> {
-  const output = await withReplicateRateLimitRetry({
-    operation: () =>
-      replicate.run(
-        "bytedance/sdxl-lightning-4step:6f7a773af6fc3e8de9d5a3c00be77c17308914bf67772726aff83496ba1e3bbe",
-        {
-          input: {
-            prompt,
-            negative_prompt: "worst quality, low quality",
-            num_outputs: 2,
-            width: 768,
-            height: 768,
-          },
-        },
-      ),
-  });
+  const output = await replicate.run(
+    "bytedance/sdxl-lightning-4step:6f7a773af6fc3e8de9d5a3c00be77c17308914bf67772726aff83496ba1e3bbe",
+    {
+      input: {
+        prompt,
+        negative_prompt: "worst quality, low quality",
+        num_outputs: 2,
+        width: 768,
+        height: 768,
+      },
+    },
+  );
 
   console.log("Received images:", output);
 
