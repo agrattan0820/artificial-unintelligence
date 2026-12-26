@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 
 import { getRoomInfo } from "@ai/utils/queries";
@@ -22,6 +22,9 @@ export default async function Room({ params }: PageProps<"/room/[code]">) {
   }
 
   const roomInfo = await getRoomInfo(code);
+  if (!roomInfo) {
+    notFound();
+  }
 
   return <Lobby roomInfo={roomInfo} session={session} />;
 }
