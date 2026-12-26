@@ -140,11 +140,15 @@ export async function withReplicateRateLimitRetry<T>({
     } catch (error) {
       lastError = error;
 
-      if (!isReplicateRateLimitError(error) || attempt === maxAttempts) {
+      const delayMs = getReplicateRetryAfterMs(error);
+      if (
+        !isReplicateRateLimitError(error) ||
+        attempt === maxAttempts ||
+        delayMs > maxDelayMs
+      ) {
         break;
       }
 
-      const delayMs = Math.min(getReplicateRetryAfterMs(error), maxDelayMs);
       await sleep(delayMs);
     }
   }

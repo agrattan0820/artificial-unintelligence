@@ -1,11 +1,9 @@
 import { URL } from "@ai/utils/socket";
-import * as Sentry from "@sentry/nextjs";
 import { Game, Generation, Question, Room, User, Vote } from "database";
 import {
   ImageGenerationRateLimitError,
   parseRetryAfterHeader,
   parseRetryAfterSeconds,
-  shouldCaptureImageGenerationFailure,
   shouldTreatRoomInfoAsMissing,
 } from "@ai/utils/generation-errors";
 
@@ -313,13 +311,7 @@ export const generateSDXLImages = async (prompt: string) => {
   }
 
   if (!response.ok) {
-    const error = new Error(
-      `Request failed with status ${String(response.status)}`,
-    );
-    if (shouldCaptureImageGenerationFailure(response.status)) {
-      Sentry.captureException(error);
-    }
-    throw error;
+    throw new Error(`Request failed with status ${String(response.status)}`);
   }
 
   const data = await parseResponseJson<{ result: string[] }>(response);

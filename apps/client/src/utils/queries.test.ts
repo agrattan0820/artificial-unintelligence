@@ -1,19 +1,11 @@
 import { afterEach, describe, expect, jest, test } from "@jest/globals";
-import * as Sentry from "@sentry/nextjs";
 
 import { ImageGenerationRateLimitError } from "./generation-errors";
 import { generateSDXLImages, getRoomInfo } from "./queries";
 
-jest.mock("@sentry/nextjs", () => ({
-  captureException: jest.fn(),
-}));
-
-const captureException = jest.mocked(Sentry.captureException);
-
 describe("getRoomInfo", () => {
   afterEach(() => {
     jest.restoreAllMocks();
-    captureException.mockReset();
   });
 
   test("returns null for a missing room without throwing", async () => {
@@ -24,7 +16,6 @@ describe("getRoomInfo", () => {
     );
 
     await expect(getRoomInfo("missing-room")).resolves.toBeNull();
-    expect(captureException).not.toHaveBeenCalled();
   });
 
   test("throws for unexpected room lookup failures", async () => {
@@ -43,10 +34,9 @@ describe("getRoomInfo", () => {
 describe("generateSDXLImages", () => {
   afterEach(() => {
     jest.restoreAllMocks();
-    captureException.mockReset();
   });
 
-  test("throws a rate-limit error for 429 responses without reporting to Sentry", async () => {
+  test("throws a rate-limit error for 429 responses", async () => {
     jest.spyOn(global, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ retryAfter: 7 }), {
         status: 429,
@@ -57,10 +47,9 @@ describe("generateSDXLImages", () => {
     await expect(generateSDXLImages("a funny dog")).rejects.toBeInstanceOf(
       ImageGenerationRateLimitError,
     );
-    expect(captureException).not.toHaveBeenCalled();
   });
 
-  test("reports unexpected generation failures and rethrows", async () => {
+  test("rethrows unexpected generation failures", async () => {
     jest.spyOn(global, "fetch").mockResolvedValue(
       new Response("nope", {
         status: 500,
@@ -70,7 +59,6 @@ describe("generateSDXLImages", () => {
     await expect(generateSDXLImages("a funny dog")).rejects.toThrow(
       "Request failed with status 500",
     );
-    expect(captureException).toHaveBeenCalledTimes(1);
   });
 
   test("returns generated image URLs on success", async () => {
