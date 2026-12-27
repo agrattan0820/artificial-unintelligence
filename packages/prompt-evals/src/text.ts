@@ -48,22 +48,56 @@ const LABEL_NOUNS = new Set([
   "Vitamin",
 ]);
 
+function isSentenceOpener(word: string): boolean {
+  const titled = `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}`;
+  return SENTENCE_OPENER.test(titled);
+}
+
+function abbreviationContinues(source: string, offset: number): boolean {
+  const after = source.slice(offset);
+  if (/^\s*$/.test(after) || /^\s*[,:]/.test(after)) {
+    return true;
+  }
+  if (/^\s*\d/.test(after)) {
+    return false;
+  }
+  const word = after.match(/^\s+([A-Za-z'’-]+)/)?.[1];
+  if (!word) {
+    return true;
+  }
+  return !isSentenceOpener(word);
+}
+
 function maskAbbreviationPeriods(text: string): string {
   let masked = text.replace(/(\d)\.(\d)/g, "$1$2");
-  masked = masked.replace(KNOWN_ABBREVIATION, (token) => token.slice(0, -1));
-  masked = masked.replace(DOTTED_INITIALISM, (token) => {
-    return `${token.replaceAll(".", "")}.`;
-  });
   masked = masked.replace(
+    KNOWN_ABBREVIATION,
+    (token: string, offset: number, source: string) => {
+      if (abbreviationContinues(source, offset + token.length)) {
+        return token.slice(0, -1);
+      }
+      return token;
+    },
+  );
+  masked = masked.replace(
+    DOTTED_INITIALISM,
+    (token: string, offset: number, source: string) => {
+      const letters = token.replaceAll(".", "");
+      if (abbreviationContinues(source, offset + token.length)) {
+        return letters;
+      }
+      return `${letters}.`;
+    },
+  );
+  return masked.replace(
     MIDDLE_INITIAL,
     (full, prev: string, initial: string, next: string) => {
-      if (SENTENCE_OPENER.test(next) || LABEL_NOUNS.has(prev)) {
+      if (isSentenceOpener(next) || LABEL_NOUNS.has(prev)) {
         return full;
       }
       return `${prev} ${initial} ${next}`;
     },
   );
-  return masked.replace(/\.(?=\s*[a-z0-9])/g, "");
 }
 
 export function sentenceCount(text: string): number {
