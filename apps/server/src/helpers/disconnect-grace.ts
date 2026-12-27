@@ -29,14 +29,6 @@ export function getDisconnectGraceMs(): number {
   return parsed;
 }
 
-export function hasPendingDisconnect(
-  userId: string,
-  roomCode: string,
-): boolean {
-  const pending = pendingDisconnects.get(pendingKey(userId, roomCode));
-  return pending !== undefined && !pending.cancelled;
-}
-
 export function cancelPendingDisconnect(
   userId: string,
   roomCode: string,
