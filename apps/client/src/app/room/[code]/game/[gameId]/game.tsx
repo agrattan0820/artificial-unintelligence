@@ -97,6 +97,7 @@ function GameSession({
   });
   const appliedCompletedFaceOff = useRef<string | null>(null);
   const appliedRecoveryNext = useRef(false);
+  const handledLiveNext = useRef(false);
 
   useEffect(() => {
     if (
@@ -121,7 +122,13 @@ function GameSession({
 
   useEffect(() => {
     if (!pendingNext) {
+      return;
+    }
+
+    if (handledLiveNext.current) {
+      handledLiveNext.current = false;
       appliedRecoveryNext.current = false;
+      onPendingNextConsumed();
       return;
     }
 
@@ -163,14 +170,13 @@ function GameSession({
           parsedEvent.type === "NEXT" &&
           (currentValue === "faceOff" || currentValue === "promptSubmitted")
         ) {
-          appliedRecoveryNext.current = true;
-          onPendingNextConsumed();
+          handledLiveNext.current = true;
         }
       } catch (error) {
         Sentry.captureException(error);
       }
     },
-    [actor, onPendingNextConsumed, send],
+    [actor, send],
   );
 
   const gameId = gameInfo.game.id;
