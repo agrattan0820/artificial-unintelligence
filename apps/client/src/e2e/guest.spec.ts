@@ -203,11 +203,12 @@ test.describe("Error states", () => {
   test("shows a recoverable error for an unknown invite code", async ({
     page,
   }) => {
-    await page.goto("/invite/does-not-exist");
+    const response = await page.goto("/invite/does-not-exist");
 
+    expect(response?.status()).toBe(404);
     await expect(
       page.getByText(
-        "An error occured trying to access an invite for the room: does-not-exist.",
+        "We couldn't find a room for that invite link. Check the code and try again.",
       ),
     ).toBeVisible();
     await page.getByRole("link", { name: "Go to the Homepage" }).click();
