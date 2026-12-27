@@ -29,6 +29,8 @@ const InviteLink = ({
         clearTimeout(timer);
       };
     }
+
+    return undefined;
   }, [copying, setCopying]);
 
   return (

@@ -24,7 +24,7 @@ export function prepareQuestionsForGame({
 
   for (let i = 0; i < questions.length; i++) {
     const question = questions[i];
-    if (!question || question.count !== lowestCount) {
+    if (question?.count !== lowestCount) {
       break;
     }
     lowCountArr.push(question);

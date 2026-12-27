@@ -1,11 +1,11 @@
 import { and, eq } from "drizzle-orm";
+import type { PgTableFn } from "drizzle-orm/pg-core";
 import {
   timestamp,
   pgTable as defaultPgTableFn,
   text,
   primaryKey,
   integer,
-  PgTableFn,
 } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type {
@@ -177,15 +177,31 @@ export function myDrizzleAdapter(
       // Drizzle will return `null` for fields that are not defined.
       // However, the return type is expecting `undefined`.
       const account: AdapterAccount = {
-        ...updatedAccount,
+        userId: updatedAccount.userId,
         type: updatedAccount.type,
-        access_token: updatedAccount.access_token ?? undefined,
-        token_type: updatedAccount.token_type ?? undefined,
-        id_token: updatedAccount.id_token ?? undefined,
-        refresh_token: updatedAccount.refresh_token ?? undefined,
-        scope: updatedAccount.scope ?? undefined,
-        expires_at: updatedAccount.expires_at ?? undefined,
-        session_state: updatedAccount.session_state ?? undefined,
+        provider: updatedAccount.provider,
+        providerAccountId: updatedAccount.providerAccountId,
+        ...(updatedAccount.access_token === null
+          ? {}
+          : { access_token: updatedAccount.access_token }),
+        ...(updatedAccount.token_type === null
+          ? {}
+          : { token_type: updatedAccount.token_type }),
+        ...(updatedAccount.id_token === null
+          ? {}
+          : { id_token: updatedAccount.id_token }),
+        ...(updatedAccount.refresh_token === null
+          ? {}
+          : { refresh_token: updatedAccount.refresh_token }),
+        ...(updatedAccount.scope === null
+          ? {}
+          : { scope: updatedAccount.scope }),
+        ...(updatedAccount.expires_at === null
+          ? {}
+          : { expires_at: updatedAccount.expires_at }),
+        ...(updatedAccount.session_state === null
+          ? {}
+          : { session_state: updatedAccount.session_state }),
       };
       return account;
     },

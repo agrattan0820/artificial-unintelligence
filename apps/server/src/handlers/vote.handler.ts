@@ -13,13 +13,15 @@ import {
   createVoteMap,
   saveVotePoints,
 } from "../services/vote.service";
+import { parseVoteSubmitted } from "../parse";
 
 export function voteSocketHandlers(
   _io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
-  socket.on("voteSubmitted", async (data) => {
+  socket.on("voteSubmitted", async (payload) => {
     try {
+      const data = parseVoteSubmitted(payload);
       const gameInfo = await getGameInfo({ gameId: data.gameId });
 
       if (!gameInfo) {

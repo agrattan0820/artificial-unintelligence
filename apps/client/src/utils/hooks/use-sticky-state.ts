@@ -1,10 +1,10 @@
 "use client";
 
 import {
-  Dispatch,
-  SetStateAction,
   useCallback,
   useSyncExternalStore,
+  type Dispatch,
+  type SetStateAction,
 } from "react";
 
 const listeners = new Set<() => void>();
@@ -24,18 +24,33 @@ function subscribe(onStoreChange: () => void) {
   };
 }
 
-function parseStickyValue<T>(rawValue: string | null, defaultValue: T): T {
+function parseStickyValue<T>(
+  rawValue: string | null,
+  defaultValue: T,
+  parse: (value: unknown) => T | undefined,
+): T {
   if (rawValue === null) {
     return defaultValue;
   }
 
-  const parsed: unknown = JSON.parse(rawValue);
-  return parsed as T;
+  try {
+    const parsed: unknown = JSON.parse(rawValue);
+    return parse(parsed) ?? defaultValue;
+  } catch {
+    return defaultValue;
+  }
+}
+
+function isStateUpdater<T>(
+  action: SetStateAction<T>,
+): action is (previousValue: T) => T {
+  return typeof action === "function";
 }
 
 export function useStickyState<T>(
   defaultValue: T,
   key: string,
+  parse: (value: unknown) => T | undefined,
 ): [T, Dispatch<SetStateAction<T>>] {
   const getSnapshot = useCallback(
     () => window.localStorage.getItem(key),
@@ -47,23 +62,21 @@ export function useStickyState<T>(
     getSnapshot,
     getServerSnapshot,
   );
-  const value = parseStickyValue(storedValue, defaultValue);
+  const value = parseStickyValue(storedValue, defaultValue, parse);
 
   const setValue: Dispatch<SetStateAction<T>> = useCallback(
     (action) => {
       const currentValue = parseStickyValue(
         window.localStorage.getItem(key),
         defaultValue,
+        parse,
       );
-      const nextValue =
-        typeof action === "function"
-          ? (action as (previousValue: T) => T)(currentValue)
-          : action;
+      const nextValue = isStateUpdater(action) ? action(currentValue) : action;
 
       window.localStorage.setItem(key, JSON.stringify(nextValue));
       emitStickyStateChange();
     },
-    [defaultValue, key],
+    [defaultValue, key, parse],
   );
 
   return [value, setValue];

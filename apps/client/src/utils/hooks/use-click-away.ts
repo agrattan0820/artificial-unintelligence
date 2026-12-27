@@ -1,4 +1,5 @@
-import { RefObject, useEffect, useRef } from "react";
+import type { RefObject } from "react";
+import { useEffect, useRef } from "react";
 
 const defaultEvents = ["mousedown", "touchstart"];
 
@@ -14,7 +15,7 @@ const useClickAway = (
   useEffect(() => {
     const handler = (event: Event) => {
       const { current: el } = ref;
-      if (el && !el.contains(event.target as Node)) {
+      if (el && event.target instanceof Node && !el.contains(event.target)) {
         savedCallback.current(event);
       }
     };

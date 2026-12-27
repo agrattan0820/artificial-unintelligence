@@ -1,6 +1,7 @@
 import { cn } from "@ai/utils/cn";
-import Link, { LinkProps } from "next/link";
-import { ButtonHTMLAttributes, LinkHTMLAttributes } from "react";
+import type { LinkProps } from "next/link";
+import Link from "next/link";
+import type { ButtonHTMLAttributes, LinkHTMLAttributes } from "react";
 
 const Button = (props: ButtonHTMLAttributes<HTMLButtonElement>) => {
   return (

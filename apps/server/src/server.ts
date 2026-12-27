@@ -1,9 +1,5 @@
-import express, {
-  ErrorRequestHandler,
-  Express,
-  Request,
-  Response,
-} from "express";
+import type { ErrorRequestHandler, Express, Request, Response } from "express";
+import express from "express";
 import { Server } from "socket.io";
 import { createServer } from "http";
 import cors from "cors";

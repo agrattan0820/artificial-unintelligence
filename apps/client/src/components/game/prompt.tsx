@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  SubmitEventHandler,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import type { SubmitEventHandler } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import type { EventFrom, StateFrom } from "xstate";
 import toast from "react-hot-toast";
@@ -18,13 +12,11 @@ import { captureException } from "@sentry/nextjs";
 
 import Button, { SecondaryButton } from "@ai/components/button";
 import Ellipsis from "@ai/components/ellipsis";
-import ImageChoice, { ImageOption } from "./image-choice";
-import {
-  GameInfo,
-  createGenerations,
-  generateSDXLImages,
-} from "@ai/utils/queries";
-import { gameMachine } from "./game-machine";
+import type { ImageOption } from "./image-choice";
+import ImageChoice from "./image-choice";
+import type { GameInfo } from "@ai/utils/queries";
+import { createGenerations, generateSDXLImages } from "@ai/utils/queries";
+import type { gameMachine } from "./game-machine";
 import { SocketContext } from "@ai/utils/socket-provider";
 import { SoundContext } from "@ai/utils/sound-provider";
 

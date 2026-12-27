@@ -1,5 +1,5 @@
 import { cn } from "@ai/utils/cn";
-import { ClassValue } from "clsx";
+import type { ClassValue } from "clsx";
 
 const Friend = ({
   className,

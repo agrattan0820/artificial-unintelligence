@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-export default defineConfig({
+const playwrightConfig = defineConfig({
   testDir: "src/e2e",
   use: {
     baseURL: process.env.CI
@@ -20,20 +20,23 @@ export default defineConfig({
       dependencies: ["setup"],
     },
   ],
-  webServer: !process.env.CI
-    ? [
-        {
-          command: "pnpm run dev",
-          url: "http://localhost:3000",
-          reuseExistingServer: !process.env.CI,
-          env: { E2E_TESTING: "true" },
-        },
-        {
-          command: "cd .. && cd server && pnpm run dev",
-          url: "http://localhost:8080",
-          reuseExistingServer: !process.env.CI,
-          env: { E2E_TESTING: "true" },
-        },
-      ]
-    : undefined,
 });
+
+if (!process.env.CI) {
+  playwrightConfig.webServer = [
+    {
+      command: "pnpm run dev",
+      url: "http://localhost:3000",
+      reuseExistingServer: !process.env.CI,
+      env: { E2E_TESTING: "true" },
+    },
+    {
+      command: "cd .. && cd server && pnpm run dev",
+      url: "http://localhost:8080",
+      reuseExistingServer: !process.env.CI,
+      env: { E2E_TESTING: "true" },
+    },
+  ];
+}
+
+export default playwrightConfig;

@@ -14,14 +14,17 @@ import {
   handleSocketError,
   parseCachedGameState,
 } from "../utils";
+import { parseClientEvent, parseNonEmptyString } from "../parse";
 import redis from "../redis";
 
 export function gameSocketHandlers(
   _io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
-  socket.on("initiateGame", async (code) => {
+  socket.on("initiateGame", async (codeValue) => {
+    let code: string | undefined;
     try {
+      code = parseNonEmptyString(codeValue, "code");
       const newGame = await createGame({ code });
 
       await redis.set(
@@ -59,8 +62,10 @@ export function gameSocketHandlers(
     }
   });
 
-  socket.on("initiatePlayAnotherGame", async (code) => {
+  socket.on("initiatePlayAnotherGame", async (codeValue) => {
+    let code: string | undefined;
     try {
+      code = parseNonEmptyString(codeValue, "code");
       const newGame = await createGame({ code });
 
       console.log("[PLAY ANOTHER GAME]", newGame);
@@ -100,10 +105,11 @@ export function gameSocketHandlers(
     }
   });
 
-  socket.on("clientEvent", async ({ state, gameId, round, completedAt }) => {
+  socket.on("clientEvent", async (payload) => {
     const { roomCode } = getSocketHandshakeAuth(socket);
 
     try {
+      const { state, gameId, round, completedAt } = parseClientEvent(payload);
       let gameStateValue: string | null = null;
 
       const cacheValue = await redis.get(`GAME_${String(gameId)}`);
@@ -120,7 +126,9 @@ export function gameSocketHandlers(
           state,
           gameId,
           round,
-          completedAt: completedAt ? new Date(completedAt) : undefined,
+          ...(completedAt === undefined
+            ? {}
+            : { completedAt: new Date(completedAt) }),
         });
 
         if (completedAt && cacheValue) {

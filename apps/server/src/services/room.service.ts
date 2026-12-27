@@ -1,13 +1,6 @@
 import * as crypto from "crypto";
-import {
-  db,
-  NewRoom,
-  NewUserRoom,
-  User,
-  rooms,
-  usersToRooms,
-  users,
-} from "database";
+import type { NewRoom, NewUserRoom } from "database";
+import { db, rooms, usersToRooms, users } from "database";
 import { and, eq } from "drizzle-orm";
 import { requireFirst } from "../utils";
 
@@ -55,7 +48,7 @@ export async function joinRoom({
     .values(newUserRoomRelationship)
     .returning();
 
-  return addUserToRoom[0];
+  return requireFirst(addUserToRoom, "Failed to join room");
 }
 
 export async function leaveRoom({
@@ -83,7 +76,7 @@ export async function getRoom({ code }: { code: string }) {
     return null;
   }
 
-  const players = (await db
+  const players = await db
     .select({
       id: users.id,
       nickname: users.nickname,
@@ -95,7 +88,7 @@ export async function getRoom({ code }: { code: string }) {
     })
     .from(usersToRooms)
     .innerJoin(users, eq(usersToRooms.userId, users.id))
-    .where(eq(usersToRooms.roomCode, code))) as User[];
+    .where(eq(usersToRooms.roomCode, code));
 
   return {
     ...currentRoom,
@@ -134,5 +127,5 @@ export async function updateRoomHost({
     .where(eq(rooms.code, roomCode))
     .returning();
 
-  return updatedRoomInfo[0];
+  return requireFirst(updatedRoomInfo, "Failed to update room host");
 }

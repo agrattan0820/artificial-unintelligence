@@ -8,11 +8,17 @@ import type { User } from "database";
 
 import InviteLink from "./invite-link";
 import UserCount from "@ai/components/user-count";
-import { RoomInfo } from "@ai/utils/queries";
+import type { RoomInfo } from "@ai/utils/queries";
+import {
+  parseGameId,
+  parseRoomInfo,
+  parseSocketMessage,
+} from "@ai/utils/parse";
 import UserList from "./user-list";
 import StartGame from "./start-game";
 import { SocketContext } from "@ai/utils/socket-provider";
 import Header from "@ai/components/header";
+import * as Sentry from "@sentry/nextjs";
 
 export default function Lobby({
   roomInfo,
@@ -30,14 +36,24 @@ export default function Lobby({
 
   const roomIsFull = players.length >= 8;
 
-  const handleRoomState = (roomInfo: RoomInfo) => {
-    setHostId(roomInfo.hostId);
-    setPlayers(roomInfo.players);
+  const handleRoomState = (payload: unknown) => {
+    try {
+      const nextRoomInfo = parseRoomInfo(payload);
+      setHostId(nextRoomInfo.hostId);
+      setPlayers(nextRoomInfo.players);
+    } catch (error) {
+      Sentry.captureException(error);
+    }
   };
 
   const handleStartGame = useCallback(
-    (gameId: number) => {
-      router.push(`/room/${roomInfo.code}/game/${String(gameId)}`);
+    (gameIdValue: unknown) => {
+      try {
+        const gameId = parseGameId(gameIdValue);
+        router.push(`/room/${roomInfo.code}/game/${String(gameId)}`);
+      } catch (error) {
+        Sentry.captureException(error);
+      }
     },
     [roomInfo.code, router],
   );
@@ -47,7 +63,12 @@ export default function Lobby({
     socket.emit("initiateGame", roomInfo.code);
   };
 
-  const handleError = () => {
+  const handleError = (payload: unknown) => {
+    try {
+      parseSocketMessage(payload);
+    } catch (error) {
+      Sentry.captureException(error);
+    }
     setStartGameLoading(false);
   };
 

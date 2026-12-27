@@ -9,6 +9,7 @@ import {
   questionsToGames,
 } from "database";
 import { calculateVotePoints } from "../helpers/votes";
+import { requireFirst } from "../utils";
 
 export { createVoteMap } from "../helpers/votes";
 
@@ -23,7 +24,7 @@ export async function createVote({
     .insert(votes)
     .values({ userId, generationId })
     .returning();
-  return newVote[0];
+  return requireFirst(newVote, "Failed to create vote");
 }
 
 export async function getVotesByQuestionId({
@@ -42,6 +43,10 @@ export async function getVotesByQuestionId({
         eq(generations.gameId, gameId),
       ),
     );
+
+  if (getAssociatedGenerations.length === 0) {
+    return [];
+  }
 
   const questionVotes = await db
     .select({

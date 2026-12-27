@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { getRoom, joinRoom } from "../services/room.service";
 import { updateUserNickname } from "../services/user.service";
+import { isRecord, parseNonEmptyString } from "../parse";
 
 export async function getRoomController(
   req: Request<{ code: string }>,
@@ -8,7 +9,7 @@ export async function getRoomController(
   next: NextFunction,
 ) {
   try {
-    const code = req.params.code;
+    const code = parseNonEmptyString(req.params.code, "code");
 
     const roomInfo = await getRoom({ code });
 
@@ -24,16 +25,20 @@ export async function getRoomController(
 }
 
 export async function joinRoomController(
-  req: Request<
-    Record<string, never>,
-    Record<string, never>,
-    { userId: string; nickname: string; code: string }
-  >,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const { userId, nickname, code } = req.body;
+    const body: unknown = req.body;
+    if (!isRecord(body)) {
+      res.status(400).send({ error: "Invalid request body" });
+      return;
+    }
+
+    const userId = parseNonEmptyString(body.userId, "userId");
+    const nickname = parseNonEmptyString(body.nickname, "nickname");
+    const code = parseNonEmptyString(body.code, "code");
 
     const checkRoomExists = await getRoom({ code });
 

@@ -1,8 +1,10 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { Variants, motion } from "framer-motion";
-import { Dispatch, SetStateAction, useEffect, useState } from "react";
+import type { Variants } from "framer-motion";
+import { motion } from "framer-motion";
+import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useState } from "react";
 import { FiCheck } from "react-icons/fi";
 
 import { cn } from "@ai/utils/cn";
@@ -93,7 +95,7 @@ const ImageChoice = ({
   imageOption2,
   selectedImage,
   setSelectedImage,
-  loading,
+  loading = false,
   disabled,
 }: ImageChoiceProps) => {
   const [showImage1, setShowImage1] = useState(false);

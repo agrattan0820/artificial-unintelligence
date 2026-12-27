@@ -2,18 +2,22 @@ import type { NextFunction, Request, Response } from "express";
 
 import { createRoom, joinRoom } from "../services/room.service";
 import { deleteUser, updateUserNickname } from "../services/user.service";
+import { isRecord, parseNonEmptyString } from "../parse";
 
 export async function existingHostController(
-  req: Request<
-    Record<string, never>,
-    Record<string, never>,
-    { userId: string; nickname: string }
-  >,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const { userId, nickname } = req.body;
+    const body: unknown = req.body;
+    if (!isRecord(body)) {
+      res.status(400).send({ error: "Invalid request body" });
+      return;
+    }
+
+    const userId = parseNonEmptyString(body.userId, "userId");
+    const nickname = parseNonEmptyString(body.nickname, "nickname");
 
     const newRoom = await createRoom({ hostId: userId });
 
@@ -39,7 +43,7 @@ export async function deleteUserController(
   next: NextFunction,
 ) {
   try {
-    const { id } = req.params;
+    const id = parseNonEmptyString(req.params.id, "id");
 
     const deletedUser = await deleteUser({ userId: id });
 
