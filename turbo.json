@@ -2,7 +2,7 @@
   "$schema": "https://turbo.build/schema.json",
   "globalDependencies": [
     "**/.env.*local",
-    ".npmrc"
+    "pnpm-workspace.yaml"
   ],
   "tasks": {
     "build": {
