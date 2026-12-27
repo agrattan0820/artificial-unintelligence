@@ -3,8 +3,9 @@ import NextAuth, { NextAuthOptions } from "next-auth";
 import GoogleProvider, { GoogleProfile } from "next-auth/providers/google";
 import { db } from "database";
 import { myDrizzleAdapter } from "@ai/components/my-drizzle-adapter";
-import { captureMessage, captureException } from "@sentry/nextjs";
+import { captureMessage } from "@sentry/nextjs";
 import { getAuthCookies, readCallbackUrlCookie } from "@ai/utils/auth-cookies";
+import { createNextAuthLogger } from "@ai/utils/nextauth-logger";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -71,11 +72,7 @@ export const authOptions = (
         return session;
       },
     },
-    logger: {
-      error(code, metadata) {
-        captureException(metadata, { tags: { code } });
-      },
-    },
+    logger: createNextAuthLogger(),
     cookies: getAuthCookies(),
   };
 };
