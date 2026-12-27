@@ -436,40 +436,39 @@ describeIntegration("socket.io integration", () => {
     expect(currentApp.io.of("/").adapter.constructor.name).toMatch(/Redis/i);
   });
 
-  test("persists pending disconnects and finalizes them after restore", async () => {
+  test("keeps a disconnected player until the local grace timer expires", async () => {
     const currentApp = requireApp();
-    const { guestId } = requireUsers();
+    const { guestId, guestSession } = requireUsers();
     const { getRoom } = await import("../services/room.service");
-    const {
-      persistPendingDisconnect,
-      listPersistedPendingDisconnects,
-      clearPersistedPendingDisconnect,
-    } = await import("../helpers/pending-disconnect-store");
-    const { restorePendingDisconnects } =
-      await import("../handlers/connection.handler");
 
-    await persistPendingDisconnect({
+    const client = connectPlayer({
+      url: currentApp.url,
       userId: guestId,
+      sessionToken: guestSession,
       roomCode,
-      gameId: String(gameId),
-      graceMs: 0,
+    });
+    clients.push(client);
+    await waitForEvent(client, "roomState");
+    client.disconnect();
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
     });
 
-    const persisted = await listPersistedPendingDisconnects();
+    const roomDuringGrace = await getRoom({ code: roomCode });
     expect(
-      persisted.some(
-        (entry) => entry.userId === guestId && entry.roomCode === roomCode,
-      ),
+      roomDuringGrace?.players.some((player) => player.id === guestId),
     ).toBe(true);
 
-    await restorePendingDisconnects(currentApp.io);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
 
-    const roomInfo = await getRoom({ code: roomCode });
-    expect(roomInfo?.players.some((player) => player.id === guestId)).toBe(
-      false,
-    );
+    const roomAfterGrace = await getRoom({ code: roomCode });
+    expect(
+      roomAfterGrace?.players.some((player) => player.id === guestId),
+    ).toBe(false);
 
-    await clearPersistedPendingDisconnect(guestId, roomCode);
     await db
       .insert(usersToRooms)
       .values({ userId: guestId, roomCode })

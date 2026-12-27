@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import type { Server, Socket } from "socket.io";
 
 import {
@@ -15,18 +14,9 @@ import { getSocketHandshakeAuth, handleSocketError } from "../utils";
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
 import {
   cancelPendingDisconnect,
-  getDisconnectGraceMs,
-  hasPendingDisconnect,
   schedulePendingDisconnect,
 } from "../helpers/disconnect-grace";
 import { releaseRoomMembership } from "../helpers/room-membership";
-import {
-  clearPersistedPendingDisconnect,
-  getPersistedPendingDisconnect,
-  listPersistedPendingDisconnects,
-  allocatePendingDisconnectGeneration,
-  persistPendingDisconnect,
-} from "../helpers/pending-disconnect-store";
 import redis from "../redis";
 import { resumeFaceOffsForGame } from "./vote.handler";
 
@@ -92,21 +82,18 @@ async function finalizeDisconnect({
   userId,
   roomCode,
   gameId,
-  token,
   isCancelled,
 }: {
   io: GameServer;
   userId: string;
   roomCode: string;
   gameId?: string;
-  token?: string;
   isCancelled: () => boolean;
 }) {
   if (
     isCancelled() ||
     (await userStillConnectedToRoom({ io, userId, roomCode }))
   ) {
-    await clearPersistedPendingDisconnect(userId, roomCode, token);
     return;
   }
 
@@ -137,11 +124,8 @@ async function finalizeDisconnect({
       cachedGameState,
       ...(resolvedGameId === undefined ? {} : { gameId: resolvedGameId }),
     });
-    await clearPersistedPendingDisconnect(userId, roomCode, token);
     return;
   }
-
-  await clearPersistedPendingDisconnect(userId, roomCode, token);
 
   if (!roomInfo) {
     return;
@@ -213,65 +197,25 @@ async function emitGameSnapshot({
   }
 }
 
-async function pendingDisconnectWasSuperseded({
-  userId,
-  roomCode,
-  token,
-  persisted,
-}: {
-  userId: string;
-  roomCode: string;
-  token: string;
-  persisted: boolean;
-}): Promise<boolean> {
-  if (!process.env.REDIS_URL || !persisted) {
-    return false;
-  }
-
-  const current = await getPersistedPendingDisconnect(userId, roomCode);
-  return current?.token !== token;
-}
-
-async function scheduleRoomDisconnect({
+function scheduleRoomDisconnect({
   io,
   userId,
   roomCode,
   gameId,
-  graceMs = getDisconnectGraceMs(),
-  token = crypto.randomUUID(),
-  generation,
 }: {
   io: GameServer;
   userId: string;
   roomCode: string;
   gameId?: string;
-  graceMs?: number;
-  token?: string;
-  generation?: number;
 }) {
-  let persisted = false;
-
   schedulePendingDisconnect({
     userId,
     roomCode,
-    graceMs,
     ...(gameId === undefined ? {} : { gameId }),
     onExpire: async (isCancelled) => {
       try {
-        if (
-          await pendingDisconnectWasSuperseded({
-            userId,
-            roomCode,
-            token,
-            persisted,
-          })
-        ) {
-          return;
-        }
-
         const roomInfo = await getRoom({ code: roomCode });
         if (!roomInfo) {
-          await clearPersistedPendingDisconnect(userId, roomCode, token);
           return;
         }
 
@@ -280,7 +224,6 @@ async function scheduleRoomDisconnect({
           userId,
           roomCode,
           isCancelled,
-          token,
           ...(gameId === undefined ? {} : { gameId }),
         });
       } catch (error) {
@@ -290,75 +233,10 @@ async function scheduleRoomDisconnect({
       }
     },
   });
-
-  const resolvedGeneration =
-    generation ?? (await allocatePendingDisconnectGeneration(userId, roomCode));
-  await persistPendingDisconnect({
-    userId,
-    roomCode,
-    graceMs,
-    token,
-    generation: resolvedGeneration,
-    ...(gameId === undefined ? {} : { gameId }),
-  });
-  persisted = Boolean(process.env.REDIS_URL);
-
-  if (!hasPendingDisconnect(userId, roomCode)) {
-    await clearPersistedPendingDisconnect(userId, roomCode, token);
-  }
 }
 
-export async function restorePendingDisconnects(io: GameServer) {
-  const persisted = await listPersistedPendingDisconnects();
-  const now = Date.now();
-
-  for (const pending of persisted) {
-    try {
-      if (
-        await userStillConnectedToRoom({
-          io,
-          userId: pending.userId,
-          roomCode: pending.roomCode,
-        })
-      ) {
-        await cancelRoomDisconnect(pending.userId, pending.roomCode);
-        continue;
-      }
-
-      const remainingMs = pending.expiresAt - now;
-      if (remainingMs <= 0) {
-        await finalizeDisconnect({
-          io,
-          userId: pending.userId,
-          roomCode: pending.roomCode,
-          isCancelled: () => false,
-          token: pending.token,
-          ...(pending.gameId === undefined ? {} : { gameId: pending.gameId }),
-        });
-        continue;
-      }
-
-      await scheduleRoomDisconnect({
-        io,
-        userId: pending.userId,
-        roomCode: pending.roomCode,
-        graceMs: remainingMs,
-        token: pending.token,
-        generation: pending.generation,
-        ...(pending.gameId === undefined ? {} : { gameId: pending.gameId }),
-      });
-    } catch (error) {
-      console.error(
-        `Failed to restore pending disconnect for ${pending.userId} in ${pending.roomCode}`,
-        error,
-      );
-    }
-  }
-}
-
-export async function cancelRoomDisconnect(userId: string, roomCode: string) {
+export function cancelRoomDisconnect(userId: string, roomCode: string) {
   cancelPendingDisconnect(userId, roomCode);
-  await clearPersistedPendingDisconnect(userId, roomCode);
 }
 
 export async function checkIfExistingUser(io: GameServer, socket: GameSocket) {
@@ -368,7 +246,7 @@ export async function checkIfExistingUser(io: GameServer, socket: GameSocket) {
     await socket.join(roomCode);
 
     if (userId) {
-      await cancelRoomDisconnect(userId, roomCode);
+      cancelRoomDisconnect(userId, roomCode);
 
       try {
         console.log(`[CHECKING IF ${userId} IS IN ROOM ${roomCode}]`);
@@ -402,13 +280,11 @@ export function connectionSocketHandlers(io: GameServer, socket: GameSocket) {
       return;
     }
 
-    void scheduleRoomDisconnect({
+    scheduleRoomDisconnect({
       io,
       userId,
       roomCode,
       ...(gameId === undefined ? {} : { gameId }),
-    }).catch((error: unknown) => {
-      console.error("Failed to schedule disconnect grace period", error);
     });
   });
 }

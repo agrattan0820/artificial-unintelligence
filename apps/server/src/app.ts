@@ -1,8 +1,7 @@
 import { pingDatabase } from "database";
-import { restorePendingDisconnects } from "./handlers/connection.handler";
 import { buildServer } from "./server";
 
-const { server, io } = buildServer();
+const { server } = buildServer();
 
 const port = Number.parseInt(process.env.PORT ?? "8080");
 
@@ -16,8 +15,4 @@ server.listen(port, () => {
     .catch((error: unknown) => {
       console.error("Failed to connect to PostgreSQL database!", error);
     });
-
-  void restorePendingDisconnects(io).catch((error: unknown) => {
-    console.error("Failed to restore pending disconnects", error);
-  });
 });

@@ -44,7 +44,7 @@ export function roomSocketHandlers(
         return;
       }
 
-      await cancelRoomDisconnect(userId, code);
+      cancelRoomDisconnect(userId, code);
 
       if (!playerInRoom) {
         await joinRoom({ userId: userId, code });
@@ -68,7 +68,7 @@ export function roomSocketHandlers(
       const { userId: payloadUserId, code: roomCode } = parseLeaveRoom(payload);
       code = roomCode;
       const userId = requireHandshakeUser(socket, payloadUserId);
-      await cancelRoomDisconnect(userId, roomCode);
+      cancelRoomDisconnect(userId, roomCode);
 
       const { gameId } = getSocketHandshakeAuth(socket);
       const roomInfo = await releaseRoomMembership({
