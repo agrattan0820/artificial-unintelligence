@@ -63,6 +63,18 @@ describeStore("face-off score recovery", () => {
     );
   });
 
+  test("lets the original scorer finish after its claim expires if nobody else claimed", async () => {
+    const token = await claimScorePending(scoredKey);
+    if (token === null) {
+      throw new Error("Expected to claim scoring");
+    }
+
+    await redis.del(scoredKey);
+    await expect(getScoreState(scoredKey)).resolves.toBeNull();
+    await expect(markScoreDone(scoredKey, token)).resolves.toBe(true);
+    await expect(getScoreState(scoredKey)).resolves.toBe("done");
+  });
+
   test("does not let an expired scorer release or finish a newer claim", async () => {
     const staleToken = await claimScorePending(scoredKey);
     if (staleToken === null) {

@@ -8,10 +8,12 @@ export const DEFAULT_SCORE_PENDING_TTL_SECONDS = 15;
 const pendingScores = new Map<string, { token: string; until: number }>();
 const scoredQuestions = new Set<string>();
 
-const MARK_DONE_IF_OWNER_SCRIPT = `
+const MARK_DONE_IF_OWNER_OR_UNCLAIMED_SCRIPT = `
 local current = redis.call('GET', KEYS[1])
-if current == ARGV[1] then
-  redis.call('SET', KEYS[1], 'done', 'EX', ARGV[2])
+if current == ARGV[1] or current == false or current == 'done' then
+  if current ~= 'done' then
+    redis.call('SET', KEYS[1], 'done', 'EX', ARGV[2])
+  end
   return 1
 end
 return 0
@@ -117,6 +119,9 @@ export async function markScoreDone(
   token: string,
 ): Promise<boolean> {
   if (!process.env.REDIS_URL) {
+    if (scoredQuestions.has(key)) {
+      return true;
+    }
     const pending = pendingScores.get(key);
     if (pending && pending.token !== token && pending.until > Date.now()) {
       return false;
@@ -127,7 +132,7 @@ export async function markScoreDone(
   }
 
   const marked = await redis.eval(
-    MARK_DONE_IF_OWNER_SCRIPT,
+    MARK_DONE_IF_OWNER_OR_UNCLAIMED_SCRIPT,
     1,
     key,
     pendingValue(token),
