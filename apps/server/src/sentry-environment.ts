@@ -1,11 +1,11 @@
 export type SentryEnv = {
-  SENTRY_ENABLED?: string;
-  SENTRY_ENVIRONMENT?: string;
-  E2E_TESTING?: string;
-  NODE_ENV?: string;
-  RAILWAY_ENVIRONMENT_NAME?: string;
-  RAILWAY_ENVIRONMENT?: string;
-  RAILWAY_PROJECT_ID?: string;
+  SENTRY_ENABLED?: string | undefined;
+  SENTRY_ENVIRONMENT?: string | undefined;
+  E2E_TESTING?: string | undefined;
+  NODE_ENV?: string | undefined;
+  RAILWAY_ENVIRONMENT_NAME?: string | undefined;
+  RAILWAY_ENVIRONMENT?: string | undefined;
+  RAILWAY_PROJECT_ID?: string | undefined;
 };
 
 function assignEnvValue(

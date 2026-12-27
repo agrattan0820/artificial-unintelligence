@@ -4,15 +4,15 @@
  * onto NEXT_PUBLIC_* so client, server, and edge Sentry stay in agreement.
  */
 export type SentryEnv = {
-  SENTRY_ENABLED?: string;
-  NEXT_PUBLIC_SENTRY_ENABLED?: string;
-  SENTRY_ENVIRONMENT?: string;
-  NEXT_PUBLIC_SENTRY_ENVIRONMENT?: string;
-  E2E_TESTING?: string;
-  NEXT_PUBLIC_E2E_TESTING?: string;
-  NODE_ENV?: string;
-  VERCEL_ENV?: string;
-  NEXT_PUBLIC_VERCEL_ENV?: string;
+  SENTRY_ENABLED?: string | undefined;
+  NEXT_PUBLIC_SENTRY_ENABLED?: string | undefined;
+  SENTRY_ENVIRONMENT?: string | undefined;
+  NEXT_PUBLIC_SENTRY_ENVIRONMENT?: string | undefined;
+  E2E_TESTING?: string | undefined;
+  NEXT_PUBLIC_E2E_TESTING?: string | undefined;
+  NODE_ENV?: string | undefined;
+  VERCEL_ENV?: string | undefined;
+  NEXT_PUBLIC_VERCEL_ENV?: string | undefined;
 };
 
 function firstDefined(
