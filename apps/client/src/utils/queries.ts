@@ -1,6 +1,11 @@
 import { URL } from "@ai/utils/socket";
-import * as Sentry from "@sentry/nextjs";
 import type { Game, Generation, Question, Room, User, Vote } from "database";
+import {
+  ImageGenerationRateLimitError,
+  parseRetryAfterHeader,
+  parseRetryAfterSeconds,
+  shouldTreatRoomInfoAsMissing,
+} from "@ai/utils/generation-errors";
 
 import {
   parseDeleteUserResponse,
@@ -171,6 +176,10 @@ export async function getRoomInfo(code: string) {
     credentials: "include",
   });
 
+  if (shouldTreatRoomInfoAsMissing(response.status)) {
+    return null;
+  }
+
   if (!response.ok) {
     throw new Error("Failed to obtain room info");
   }
@@ -262,31 +271,34 @@ export async function getFaceOffs({
   return parseResponseJson(response, parseFaceOffs);
 }
 
-export async function generateSDXLImages(
-  prompt: string,
-): Promise<string[] | undefined> {
-  try {
-    const response = await fetch(`${URL}/replicate`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
-      body: JSON.stringify({ prompt }),
-    });
+export async function generateSDXLImages(prompt: string): Promise<string[]> {
+  const response = await fetch(`${URL}/replicate`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify({ prompt }),
+  });
 
-    if (!response.ok) {
-      throw new Error(`Request failed with status ${String(response.status)}`);
+  if (response.status === 429) {
+    let retryAfterSeconds = parseRetryAfterHeader(
+      response.headers.get("Retry-After"),
+    );
+
+    try {
+      const payload: unknown = await response.json();
+      retryAfterSeconds = parseRetryAfterSeconds(payload) ?? retryAfterSeconds;
+    } catch {
+      // Rate-limit responses may omit a JSON body.
     }
 
-    return await parseResponseJson(response, parseReplicateResult);
-  } catch (error) {
-    console.error(error);
-    Sentry.captureException(error);
-    if (error instanceof Error) {
-      console.error(error.message);
-    }
-
-    return undefined;
+    throw new ImageGenerationRateLimitError(retryAfterSeconds);
   }
+
+  if (!response.ok) {
+    throw new Error(`Request failed with status ${String(response.status)}`);
+  }
+
+  return parseResponseJson(response, parseReplicateResult);
 }

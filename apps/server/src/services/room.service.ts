@@ -3,6 +3,7 @@ import type { NewRoom, NewUserRoom } from "database";
 import { db, rooms, usersToRooms, users } from "database";
 import { and, eq } from "drizzle-orm";
 import { requireFirst } from "../utils";
+import { pickJoinedRoomMembership } from "../helpers/rooms-join";
 
 export { findNextHost } from "../helpers/rooms";
 
@@ -46,9 +47,23 @@ export async function joinRoom({
   const addUserToRoom = await db
     .insert(usersToRooms)
     .values(newUserRoomRelationship)
+    .onConflictDoNothing({
+      target: [usersToRooms.userId, usersToRooms.roomCode],
+    })
     .returning();
 
-  return requireFirst(addUserToRoom, "Failed to join room");
+  if (addUserToRoom[0]) {
+    return addUserToRoom[0];
+  }
+
+  const existingUserRoom = await db
+    .select()
+    .from(usersToRooms)
+    .where(
+      and(eq(usersToRooms.userId, userId), eq(usersToRooms.roomCode, code)),
+    );
+
+  return pickJoinedRoomMembership(addUserToRoom, existingUserRoom);
 }
 
 export async function leaveRoom({

@@ -12,6 +12,10 @@ import {
   parseNonEmptyString,
   parsePositiveInt,
 } from "../parse";
+import {
+  getReplicateRetryAfterSeconds,
+  isReplicateRateLimitError,
+} from "../helpers/replicate";
 
 export async function createGenerationsController(
   req: Request,
@@ -82,6 +86,16 @@ export async function replicateAIController(
 
     res.status(200).send({ result: replicateAIImages });
   } catch (error) {
+    if (isReplicateRateLimitError(error)) {
+      const retryAfter = getReplicateRetryAfterSeconds(error);
+      res.setHeader("Retry-After", String(retryAfter));
+      res.status(429).send({
+        error: "Image generation is rate limited. Please try again shortly.",
+        retryAfter,
+      });
+      return;
+    }
+
     next(error);
   }
 }
