@@ -1,0 +1,77 @@
+import { afterEach, describe, expect, jest, test } from "@jest/globals";
+
+import {
+  cancelPendingDisconnect,
+  clearAllPendingDisconnects,
+  getDisconnectGraceMs,
+  schedulePendingDisconnect,
+} from "../helpers/disconnect-grace";
+
+describe("disconnect grace period", () => {
+  afterEach(() => {
+    clearAllPendingDisconnects();
+    delete process.env.DISCONNECT_GRACE_MS;
+    jest.useRealTimers();
+  });
+
+  test("defaults to a short reconnect window", () => {
+    expect(getDisconnectGraceMs()).toBe(12_000);
+  });
+
+  test("reads a configurable grace period from the environment", () => {
+    process.env.DISCONNECT_GRACE_MS = "250";
+    expect(getDisconnectGraceMs()).toBe(250);
+  });
+
+  test("finalizes a disconnect after the grace period", () => {
+    jest.useFakeTimers();
+    const onExpire = jest.fn(() => undefined);
+
+    schedulePendingDisconnect({
+      userId: "user-1",
+      roomCode: "room-1",
+      graceMs: 50,
+      onExpire,
+    });
+
+    jest.advanceTimersByTime(49);
+    expect(onExpire).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(1);
+    expect(onExpire).toHaveBeenCalledTimes(1);
+    expect(cancelPendingDisconnect("user-1", "room-1")).toBe(false);
+  });
+
+  test("cancels a pending disconnect when the same user reconnects", () => {
+    jest.useFakeTimers();
+    const onExpire = jest.fn(() => undefined);
+
+    schedulePendingDisconnect({
+      userId: "user-1",
+      roomCode: "room-1",
+      graceMs: 50,
+      onExpire,
+    });
+
+    expect(cancelPendingDisconnect("user-1", "room-1")).toBe(true);
+    jest.advanceTimersByTime(100);
+    expect(onExpire).not.toHaveBeenCalled();
+    expect(cancelPendingDisconnect("user-1", "room-1")).toBe(false);
+  });
+
+  test("clears outstanding timers so shutdown does not hang", () => {
+    jest.useFakeTimers();
+    const onExpire = jest.fn(() => undefined);
+
+    schedulePendingDisconnect({
+      userId: "user-1",
+      roomCode: "room-1",
+      graceMs: 1_000,
+      onExpire,
+    });
+
+    clearAllPendingDisconnects();
+    jest.advanceTimersByTime(2_000);
+    expect(onExpire).not.toHaveBeenCalled();
+  });
+});

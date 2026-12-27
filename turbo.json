@@ -37,7 +37,8 @@
         "NEXT_PUBLIC_VERCEL_ENV",
         "RAILWAY_ENVIRONMENT",
         "RAILWAY_ENVIRONMENT_NAME",
-        "RAILWAY_PROJECT_ID"
+        "RAILWAY_PROJECT_ID",
+        "DISCONNECT_GRACE_MS"
       ],
       "dependsOn": [
         "^build"
@@ -52,7 +53,8 @@
       "env": [
         "CI",
         "E2E_TESTING",
-        "PLAYWRIGHT_BASE_URL"
+        "PLAYWRIGHT_BASE_URL",
+        "DISCONNECT_GRACE_MS"
       ]
     },
     "typecheck": {},

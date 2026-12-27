@@ -3,8 +3,18 @@ import { getSocketHandshakeAuth, parseCookie } from "../utils";
 import { checkUserSession } from "../services/user.service";
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
 
+type SessionLookup = typeof checkUserSession;
+
+export function sessionUserMatchesHandshake(
+  sessionUserId: string,
+  handshakeUserId: string,
+): boolean {
+  return sessionUserId === handshakeUserId;
+}
+
 export function authSocketMiddleware(
   io: Server<ClientToServerEvents, ServerToClientEvents>,
+  lookupSession: SessionLookup = checkUserSession,
 ) {
   io.use((socket, next) => {
     void (async () => {
@@ -30,13 +40,18 @@ export function authSocketMiddleware(
 
       let checkDBForSession;
       try {
-        checkDBForSession = await checkUserSession({ sessionToken });
+        checkDBForSession = await lookupSession({ sessionToken });
       } catch {
         next(new Error("Internal server error"));
         return;
       }
 
       if (!checkDBForSession) {
+        next(new Error("Unauthorized"));
+        return;
+      }
+
+      if (!sessionUserMatchesHandshake(checkDBForSession.userId, userId)) {
         next(new Error("Unauthorized"));
         return;
       }

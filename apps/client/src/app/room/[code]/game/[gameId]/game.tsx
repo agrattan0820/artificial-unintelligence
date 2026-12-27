@@ -10,6 +10,7 @@ import type { GameInfo, UserVote } from "@ai/utils/queries";
 import { getFaceOffs, getLeaderboardById } from "@ai/utils/queries";
 import {
   parseGameId,
+  parseGameInfo,
   parseRoomInfo,
   parseServerEvent,
   parseSubmittedPlayers,
@@ -59,9 +60,7 @@ function parsePersistedGameState(
   return parsed as unknown as SnapshotFrom<typeof gameMachine>;
 }
 
-// ! ----------> COMPONENTS <----------
-
-export default function Game({ gameInfo, session }: GameProps) {
+function GameSession({ gameInfo, session }: GameProps) {
   // Socket for real-time communication
   const socket = useContext(SocketContext);
 
@@ -196,6 +195,15 @@ export default function Game({ gameInfo, session }: GameProps) {
 
   // Socket.io Effects
   useEffect(() => {
+    const rejoinRoom = () => {
+      socket.emit("connectToRoom", {
+        userId: session.user.id,
+        code: gameInfo.game.roomCode,
+      });
+    };
+
+    socket.on("connect", rejoinRoom);
+    socket.io.on("reconnect", rejoinRoom);
     socket.on("roomState", handleRoomState);
     socket.on("serverEvent", handleServerEvent);
     socket.on("submittedPlayers", handleOnSubmittedPlayers);
@@ -203,13 +211,21 @@ export default function Game({ gameInfo, session }: GameProps) {
     socket.on("playAnotherGame", handlePlayAnotherGame);
 
     return () => {
+      socket.off("connect", rejoinRoom);
+      socket.io.off("reconnect", rejoinRoom);
       socket.off("roomState", handleRoomState);
       socket.off("serverEvent", handleServerEvent);
       socket.off("submittedPlayers", handleOnSubmittedPlayers);
       socket.off("votedPlayers", handleVotedPlayers);
       socket.off("playAnotherGame", handlePlayAnotherGame);
     };
-  }, [handlePlayAnotherGame, handleServerEvent, socket]);
+  }, [
+    gameInfo.game.roomCode,
+    handlePlayAnotherGame,
+    handleServerEvent,
+    session.user.id,
+    socket,
+  ]);
 
   return (
     <main
@@ -242,5 +258,34 @@ export default function Game({ gameInfo, session }: GameProps) {
         ) : null}
       </section>
     </main>
+  );
+}
+
+export default function Game({ gameInfo, session }: GameProps) {
+  const socket = useContext(SocketContext);
+  const [liveGameInfo, setLiveGameInfo] = useState(gameInfo);
+
+  useEffect(() => {
+    const handleGameState = (payload: unknown) => {
+      try {
+        setLiveGameInfo(parseGameInfo(payload));
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    };
+
+    socket.on("gameState", handleGameState);
+
+    return () => {
+      socket.off("gameState", handleGameState);
+    };
+  }, [socket]);
+
+  return (
+    <GameSession
+      key={`${String(liveGameInfo.game.id)}:${liveGameInfo.game.state}:${String(liveGameInfo.game.round)}:${liveGameInfo.submittedPlayers.join(",")}:${String(liveGameInfo.votedPlayers.length)}`}
+      gameInfo={liveGameInfo}
+      session={session}
+    />
   );
 }

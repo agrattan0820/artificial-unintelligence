@@ -1,0 +1,377 @@
+import crypto from "node:crypto";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+} from "@jest/globals";
+import {
+  db,
+  games,
+  rooms,
+  sessions,
+  users as usersTable,
+  usersToGames,
+  usersToRooms,
+} from "database";
+import { eq } from "drizzle-orm";
+import { io as ioClient, type Socket as ClientSocket } from "socket.io-client";
+import type { Server } from "socket.io";
+
+import type { ClientToServerEvents, ServerToClientEvents } from "../types";
+
+function isLocalDatabaseUrl(url: string | undefined): boolean {
+  if (!url) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
+
+const databaseUrl = process.env.POSTGRES_URL ?? process.env.DATABASE_URL;
+const canRunIntegration =
+  Boolean(process.env.REDIS_URL) && isLocalDatabaseUrl(databaseUrl);
+const describeIntegration = canRunIntegration ? describe : describe.skip;
+
+type AppHandle = {
+  url: string;
+  io: Server<ClientToServerEvents, ServerToClientEvents>;
+  close: () => Promise<void>;
+};
+
+type TestUsers = {
+  hostId: string;
+  guestId: string;
+  hostSession: string;
+  guestSession: string;
+};
+
+function waitForEvent<T>(
+  socket: ClientSocket,
+  event: string,
+  timeoutMs = 5_000,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`Timed out waiting for ${event}`));
+    }, timeoutMs);
+
+    socket.once(event, (payload: T) => {
+      clearTimeout(timer);
+      resolve(payload);
+    });
+  });
+}
+
+function connectPlayer({
+  url,
+  userId,
+  sessionToken,
+  roomCode,
+  gameId,
+}: {
+  url: string;
+  userId: string;
+  sessionToken: string;
+  roomCode: string;
+  gameId?: string;
+}): ClientSocket {
+  return ioClient(url, {
+    transports: ["websocket"],
+    auth: {
+      userId,
+      roomCode,
+      gameId: gameId ?? "",
+    },
+    extraHeaders: {
+      cookie: `next-auth.session-token=${sessionToken}`,
+    },
+  });
+}
+
+describeIntegration("socket.io integration", () => {
+  let app: AppHandle | undefined;
+  let users: TestUsers | undefined;
+  const clients: ClientSocket[] = [];
+  let roomCode = "";
+  let gameId = 0;
+
+  beforeAll(async () => {
+    process.env.DISCONNECT_GRACE_MS = "200";
+    process.env.E2E_TESTING = "true";
+    process.env.APP_URL = "http://localhost:3000";
+
+    const { buildServer } = await import("../server");
+
+    const hostId = crypto.randomUUID();
+    const guestId = crypto.randomUUID();
+    const hostSession = `session-${crypto.randomUUID()}`;
+    const guestSession = `session-${crypto.randomUUID()}`;
+    roomCode = crypto.randomBytes(4).toString("hex");
+    users = { hostId, guestId, hostSession, guestSession };
+
+    await db.insert(usersTable).values([
+      {
+        id: hostId,
+        nickname: "Host",
+        email: `${hostId}@example.test`,
+      },
+      {
+        id: guestId,
+        nickname: "Guest",
+        email: `${guestId}@example.test`,
+      },
+    ]);
+    await db.insert(sessions).values([
+      {
+        sessionToken: hostSession,
+        userId: hostId,
+        expires: new Date(Date.now() + 60_000),
+      },
+      {
+        sessionToken: guestSession,
+        userId: guestId,
+        expires: new Date(Date.now() + 60_000),
+      },
+    ]);
+    await db.insert(rooms).values({
+      code: roomCode,
+      hostId,
+    });
+    await db.insert(usersToRooms).values([
+      { userId: hostId, roomCode },
+      { userId: guestId, roomCode },
+    ]);
+    const createdGames = await db
+      .insert(games)
+      .values({
+        roomCode,
+        state: "START_GAME",
+        round: 1,
+      })
+      .returning();
+    const createdGame = createdGames[0];
+    if (!createdGame) {
+      throw new Error("Failed to create integration game");
+    }
+    gameId = createdGame.id;
+
+    const built = buildServer();
+    await new Promise<void>((resolve) => {
+      built.server.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+    const address = built.server.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("Expected the integration server to bind a TCP port");
+    }
+
+    app = {
+      url: `http://127.0.0.1:${String(address.port)}`,
+      io: built.io,
+      close: built.close,
+    };
+  });
+
+  afterEach(async () => {
+    for (const client of clients) {
+      client.close();
+    }
+    clients.length = 0;
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300);
+    });
+  });
+
+  afterAll(async () => {
+    for (const client of clients) {
+      client.close();
+    }
+
+    await app?.close();
+
+    if (gameId) {
+      await db.delete(usersToGames).where(eq(usersToGames.gameId, gameId));
+      await db.delete(games).where(eq(games.id, gameId));
+    }
+    if (roomCode) {
+      await db.delete(usersToRooms).where(eq(usersToRooms.roomCode, roomCode));
+      await db.delete(rooms).where(eq(rooms.code, roomCode));
+    }
+    if (users) {
+      await db.delete(sessions).where(eq(sessions.userId, users.hostId));
+      await db.delete(sessions).where(eq(sessions.userId, users.guestId));
+      await db.delete(usersTable).where(eq(usersTable.id, users.hostId));
+      await db.delete(usersTable).where(eq(usersTable.id, users.guestId));
+    }
+    await db.$client.end();
+  });
+
+  function requireApp(): AppHandle {
+    if (!app) {
+      throw new Error("Integration server was not started");
+    }
+    return app;
+  }
+
+  function requireUsers(): TestUsers {
+    if (!users) {
+      throw new Error("Integration users were not created");
+    }
+    return users;
+  }
+
+  test("registers handlers before async room sync so early events are kept", async () => {
+    const currentApp = requireApp();
+    const { hostId, hostSession } = requireUsers();
+    const client = connectPlayer({
+      url: currentApp.url,
+      userId: hostId,
+      sessionToken: hostSession,
+      roomCode: "",
+    });
+    clients.push(client);
+
+    const roomState = waitForEvent<{ code: string }>(client, "roomState");
+    client.on("connect", () => {
+      client.emit("connectToRoom", { code: roomCode, userId: hostId });
+    });
+
+    await expect(roomState).resolves.toMatchObject({ code: roomCode });
+  });
+
+  test("resyncs room and game snapshots after reconnect", async () => {
+    const currentApp = requireApp();
+    const { guestId, guestSession } = requireUsers();
+    const client = connectPlayer({
+      url: currentApp.url,
+      userId: guestId,
+      sessionToken: guestSession,
+      roomCode,
+      gameId: String(gameId),
+    });
+    clients.push(client);
+
+    const initialGameState = waitForEvent<{ game: { id: number } }>(
+      client,
+      "gameState",
+    );
+    await expect(initialGameState).resolves.toMatchObject({
+      game: { id: gameId },
+    });
+
+    client.disconnect();
+
+    const reconnected = connectPlayer({
+      url: currentApp.url,
+      userId: guestId,
+      sessionToken: guestSession,
+      roomCode,
+      gameId: String(gameId),
+    });
+    clients.push(reconnected);
+
+    const [roomState, gameState] = await Promise.all([
+      waitForEvent<{ code: string; players: { id: string }[] }>(
+        reconnected,
+        "roomState",
+      ),
+      waitForEvent<{ game: { id: number; state: string } }>(
+        reconnected,
+        "gameState",
+      ),
+    ]);
+
+    expect(roomState.code).toBe(roomCode);
+    expect(roomState.players.some((player) => player.id === guestId)).toBe(
+      true,
+    );
+    expect(gameState.game.id).toBe(gameId);
+  });
+
+  test("keeps a player in the room when they reconnect within the grace period", async () => {
+    const currentApp = requireApp();
+    const { guestId, guestSession } = requireUsers();
+    const { getRoom } = await import("../services/room.service");
+
+    const client = connectPlayer({
+      url: currentApp.url,
+      userId: guestId,
+      sessionToken: guestSession,
+      roomCode,
+    });
+    clients.push(client);
+    await waitForEvent(client, "roomState");
+
+    client.disconnect();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+
+    const roomDuringGrace = await getRoom({ code: roomCode });
+    expect(
+      roomDuringGrace?.players.some((player) => player.id === guestId),
+    ).toBe(true);
+
+    const reconnected = connectPlayer({
+      url: currentApp.url,
+      userId: guestId,
+      sessionToken: guestSession,
+      roomCode,
+    });
+    clients.push(reconnected);
+    await waitForEvent(reconnected, "roomState");
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300);
+    });
+
+    const roomAfterGrace = await getRoom({ code: roomCode });
+    expect(
+      roomAfterGrace?.players.some((player) => player.id === guestId),
+    ).toBe(true);
+  });
+
+  test("removes a player after the grace period expires", async () => {
+    const currentApp = requireApp();
+    const { guestId, guestSession } = requireUsers();
+    const { getRoom } = await import("../services/room.service");
+
+    const client = connectPlayer({
+      url: currentApp.url,
+      userId: guestId,
+      sessionToken: guestSession,
+      roomCode,
+    });
+    clients.push(client);
+    await waitForEvent(client, "roomState");
+    client.disconnect();
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
+
+    const roomInfo = await getRoom({ code: roomCode });
+    expect(roomInfo?.players.some((player) => player.id === guestId)).toBe(
+      false,
+    );
+
+    await db
+      .insert(usersToRooms)
+      .values({ userId: guestId, roomCode })
+      .onConflictDoNothing();
+  });
+
+  test("uses the Redis adapter for room broadcasts", () => {
+    const currentApp = requireApp();
+    expect(currentApp.io.of("/").adapter.constructor.name).toMatch(/Redis/i);
+  });
+});

@@ -23,4 +23,22 @@ redis.on("connect", () => {
   console.log("Connected to Redis Session Store!");
 });
 
+export async function closeRedis(): Promise<void> {
+  if (redis.status === "end") {
+    return;
+  }
+
+  await new Promise<void>((resolve) => {
+    const finish = () => {
+      resolve();
+    };
+
+    redis.once("end", finish);
+    void redis.quit().catch(() => {
+      redis.disconnect();
+      finish();
+    });
+  });
+}
+
 export default redis;

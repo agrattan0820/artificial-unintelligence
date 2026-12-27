@@ -16,7 +16,7 @@ import {
 import { parseVoteSubmitted } from "../parse";
 
 export function voteSocketHandlers(
-  _io: Server<ClientToServerEvents, ServerToClientEvents>,
+  io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
   socket.on("voteSubmitted", async (payload) => {
@@ -39,8 +39,7 @@ export function voteSocketHandlers(
         gameId: data.gameId,
       });
 
-      socket.emit("votedPlayers", questionVotes);
-      socket.to(gameInfo.game.roomCode).emit("votedPlayers", questionVotes);
+      io.to(gameInfo.game.roomCode).emit("votedPlayers", questionVotes);
 
       const totalNeeded = gameInfo.players.length - 2; // assuming 3+ players
       const currentAmount = questionVotes.length;
@@ -67,10 +66,7 @@ export function voteSocketHandlers(
           gameId: data.gameId,
         });
 
-        socket.emit("serverEvent", {
-          type: "NEXT",
-        });
-        socket.to(gameInfo.game.roomCode).emit("serverEvent", {
+        io.to(gameInfo.game.roomCode).emit("serverEvent", {
           type: "NEXT",
         });
       }

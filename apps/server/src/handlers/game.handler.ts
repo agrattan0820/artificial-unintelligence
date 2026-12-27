@@ -18,7 +18,7 @@ import { parseClientEvent, parseNonEmptyString } from "../parse";
 import redis from "../redis";
 
 export function gameSocketHandlers(
-  _io: Server<ClientToServerEvents, ServerToClientEvents>,
+  io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
   socket.on("initiateGame", async (codeValue) => {
@@ -55,8 +55,7 @@ export function gameSocketHandlers(
         players: roomInfo.players,
       });
 
-      socket.emit("startGame", newGame.id); // `socket.in` which is supposed to send to members including the sender is not working as expected, using two emits as a workaround
-      socket.to(code).emit("startGame", newGame.id);
+      io.to(code).emit("startGame", newGame.id);
     } catch (error) {
       if (error instanceof Error) handleSocketError(error, socket, code);
     }
@@ -98,8 +97,7 @@ export function gameSocketHandlers(
         players: roomInfo.players,
       });
 
-      socket.emit("playAnotherGame", newGame.id);
-      socket.to(code).emit("playAnotherGame", newGame.id);
+      io.to(code).emit("playAnotherGame", newGame.id);
     } catch (error) {
       if (error instanceof Error) handleSocketError(error, socket, code);
     }

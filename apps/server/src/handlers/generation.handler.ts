@@ -11,7 +11,7 @@ import { getGameInfo } from "../services/game.service";
 import { parseGenerationSubmitted } from "../parse";
 
 export function generationSocketHandlers(
-  _io: Server<ClientToServerEvents, ServerToClientEvents>,
+  io: Server<ClientToServerEvents, ServerToClientEvents>,
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
 ) {
   socket.on("generationSubmitted", async (payload) => {
@@ -33,20 +33,14 @@ export function generationSocketHandlers(
 
       const submittedUsers = getSubmittedPlayers({ faceOffGenerations });
 
-      socket.emit("submittedPlayers", submittedUsers);
-      socket
-        .to(gameInfo.game.roomCode)
-        .emit("submittedPlayers", submittedUsers);
+      io.to(gameInfo.game.roomCode).emit("submittedPlayers", submittedUsers);
 
       const totalNeeded = gameInfo.players.length * 2;
       const currentAmount = faceOffGenerations.length;
 
       if (currentAmount >= totalNeeded) {
         console.log("[SENDING SERVER EVENTS]", gameInfo.game.roomCode);
-        socket.emit("serverEvent", {
-          type: "NEXT",
-        });
-        socket.to(gameInfo.game.roomCode).emit("serverEvent", {
+        io.to(gameInfo.game.roomCode).emit("serverEvent", {
           type: "NEXT",
         });
       }

@@ -1,4 +1,4 @@
-import { asc, desc, eq, sql, and } from "drizzle-orm";
+import { asc, desc, eq, sql, and, isNull } from "drizzle-orm";
 import type { NewGame, User, Vote, Game } from "database";
 import {
   db,
@@ -27,6 +27,17 @@ export async function createGame({ code }: { code: string }) {
   const createRoom = await db.insert(games).values(newGame).returning();
 
   return requireFirst(createRoom, "Failed to create game");
+}
+
+export async function getActiveGameForRoom({ roomCode }: { roomCode: string }) {
+  const activeGames = await db
+    .select()
+    .from(games)
+    .where(and(eq(games.roomCode, roomCode), isNull(games.completedAt)))
+    .orderBy(desc(games.id))
+    .limit(1);
+
+  return activeGames[0] ?? null;
 }
 
 export async function getGameInfo({ gameId }: { gameId: number }) {

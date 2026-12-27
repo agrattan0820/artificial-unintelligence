@@ -13,18 +13,14 @@ import { roomRoutes } from "./routes/room.route";
 import type { ClientToServerEvents, ServerToClientEvents } from "./types";
 import { gameRoutes } from "./routes/game.route";
 import { generationRoutes } from "./routes/generation.route";
-import {
-  checkIfExistingUser,
-  connectionSocketHandlers,
-} from "./handlers/connection.handler";
-import { roomSocketHandlers } from "./handlers/room.handler";
-import { gameSocketHandlers } from "./handlers/game.handler";
-import { generationSocketHandlers } from "./handlers/generation.handler";
-import { voteSocketHandlers } from "./handlers/vote.handler";
+import { checkIfExistingUser } from "./handlers/connection.handler";
+import { registerSocketHandlers } from "./handlers/register";
 import { authSocketMiddleware } from "./middleware/auth.middleware";
 import { checkUserSession } from "./services/user.service";
-import redis from "./redis";
+import redis, { closeRedis } from "./redis";
 import { getCookieValue } from "./utils";
+import { attachRedisAdapter } from "./socket-adapter";
+import { clearAllPendingDisconnects } from "./helpers/disconnect-grace";
 
 export function buildServer() {
   const app: Express = express();
@@ -136,12 +132,15 @@ export function buildServer() {
       origin: process.env.APP_URL ?? "https://www.artificialunintelligence.gg",
       credentials: true,
     },
+    transports: ["websocket"],
     // Increase timeouts to handle browser throttling when tabs are hidden
     // Browsers heavily throttle JavaScript timers for background tabs,
     // which can delay heartbeat responses and cause false disconnections
     pingInterval: 25000,
     pingTimeout: 60000,
   });
+
+  const redisAdapter = attachRedisAdapter(io);
 
   io.engine.use(helmet());
 
@@ -152,17 +151,11 @@ export function buildServer() {
   io.on("connection", (socket) => {
     console.log("[CONNECTION]", socket.id);
 
-    void checkIfExistingUser(io, socket)
-      .then(() => {
-        connectionSocketHandlers(io, socket);
-        roomSocketHandlers(io, socket);
-        gameSocketHandlers(io, socket);
-        generationSocketHandlers(io, socket);
-        voteSocketHandlers(io, socket);
-      })
-      .catch((error: unknown) => {
-        console.error("Failed to initialize socket connection", error);
-      });
+    registerSocketHandlers(io, socket);
+
+    void checkIfExistingUser(io, socket).catch((error: unknown) => {
+      console.error("Failed to initialize socket connection", error);
+    });
   });
 
   // http routes
@@ -200,5 +193,24 @@ export function buildServer() {
   };
   app.use(expressErrorHandler);
 
-  return server;
+  const close = async () => {
+    clearAllPendingDisconnects();
+    await io.close();
+    await redisAdapter?.close();
+    await closeRedis();
+    if (!server.listening) {
+      return;
+    }
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        resolve();
+      });
+    });
+  };
+
+  return { server, io, close };
 }
