@@ -113,18 +113,10 @@ async function scoreFaceOffIfNeeded({
 }): Promise<boolean> {
   const scoredKey = voteScoredKey(gameId, questionId);
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    if ((await getScoreState(scoredKey)) === "done") {
-      return true;
-    }
-
+  const tryClaimAndScore = async (): Promise<boolean> => {
     const claimToken = await claimScorePending(scoredKey);
     if (claimToken === null) {
-      const scoreState = await waitForScoreProgress(scoredKey);
-      if (scoreState === "done") {
-        return true;
-      }
-      continue;
+      return false;
     }
 
     try {
@@ -132,19 +124,42 @@ async function scoreFaceOffIfNeeded({
         gameId,
         playerCount,
       });
-      if (await markScoreDone(scoredKey, claimToken)) {
-        return true;
-      }
-      if ((await waitForScoreProgress(scoredKey)) === "done") {
-        return true;
-      }
+      return await markScoreDone(scoredKey, claimToken);
     } catch (error) {
       await releaseScorePending(scoredKey, claimToken);
       throw error;
     }
+  };
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if ((await getScoreState(scoredKey)) === "done") {
+      return true;
+    }
+
+    if (await tryClaimAndScore()) {
+      return true;
+    }
+
+    if ((await waitForScoreProgress(scoredKey)) === "done") {
+      return true;
+    }
   }
 
-  return (await getScoreState(scoredKey)) === "done";
+  if ((await getScoreState(scoredKey)) === "done") {
+    return true;
+  }
+
+  if (await tryClaimAndScore()) {
+    return true;
+  }
+
+  if ((await waitForScoreProgress(scoredKey)) === "done") {
+    return true;
+  }
+
+  return (
+    (await tryClaimAndScore()) || (await getScoreState(scoredKey)) === "done"
+  );
 }
 
 async function completeFaceOffIfReady({
