@@ -98,18 +98,17 @@ async function emitGameSnapshot({
   roomCode: string;
   gameId?: string;
 }) {
-  const activeGame =
+  let gameInfo =
     gameId !== undefined && gameId !== ""
       ? await getGameInfo({ gameId: Number(gameId) })
       : null;
-  const roomGame =
-    activeGame?.game ?? (await getActiveGameForRoom({ roomCode })) ?? null;
-
-  if (!roomGame) {
-    return;
+  if (!gameInfo) {
+    const roomGame = await getActiveGameForRoom({ roomCode });
+    if (!roomGame) {
+      return;
+    }
+    gameInfo = await getGameInfo({ gameId: roomGame.id });
   }
-
-  const gameInfo = await getGameInfo({ gameId: roomGame.id });
   if (!gameInfo) {
     return;
   }

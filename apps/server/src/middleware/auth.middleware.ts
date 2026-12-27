@@ -5,13 +5,6 @@ import type { ClientToServerEvents, ServerToClientEvents } from "../types";
 
 type SessionLookup = typeof checkUserSession;
 
-export function sessionUserMatchesHandshake(
-  sessionUserId: string,
-  handshakeUserId: string,
-): boolean {
-  return sessionUserId === handshakeUserId;
-}
-
 export function authSocketMiddleware(
   io: Server<ClientToServerEvents, ServerToClientEvents>,
   lookupSession: SessionLookup = checkUserSession,
@@ -51,7 +44,7 @@ export function authSocketMiddleware(
         return;
       }
 
-      if (!sessionUserMatchesHandshake(checkDBForSession.userId, userId)) {
+      if (checkDBForSession.userId !== userId) {
         next(new Error("Unauthorized"));
         return;
       }

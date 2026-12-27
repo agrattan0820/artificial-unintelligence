@@ -2,29 +2,12 @@ import { createAdapter } from "@socket.io/redis-adapter";
 import { Redis } from "ioredis";
 import type { Server } from "socket.io";
 
+import { closeRedis } from "./redis";
 import type { ClientToServerEvents, ServerToClientEvents } from "./types";
 
 export type RedisAdapterHandle = {
   close: () => Promise<void>;
 };
-
-async function closeRedisClient(client: Redis): Promise<void> {
-  if (client.status === "end") {
-    return;
-  }
-
-  await new Promise<void>((resolve) => {
-    const finish = () => {
-      resolve();
-    };
-
-    client.once("end", finish);
-    void client.quit().catch(() => {
-      client.disconnect();
-      finish();
-    });
-  });
-}
 
 export function attachRedisAdapter(
   io: Server<ClientToServerEvents, ServerToClientEvents>,
@@ -48,10 +31,7 @@ export function attachRedisAdapter(
 
   return {
     close: async () => {
-      await Promise.all([
-        closeRedisClient(pubClient),
-        closeRedisClient(subClient),
-      ]);
+      await Promise.all([closeRedis(pubClient), closeRedis(subClient)]);
     },
   };
 }

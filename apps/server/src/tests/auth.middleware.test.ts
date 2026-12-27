@@ -3,10 +3,7 @@ import { afterEach, describe, expect, test } from "@jest/globals";
 import { Server } from "socket.io";
 import { io as ioClient, type Socket as ClientSocket } from "socket.io-client";
 
-import {
-  authSocketMiddleware,
-  sessionUserMatchesHandshake,
-} from "../middleware/auth.middleware";
+import { authSocketMiddleware } from "../middleware/auth.middleware";
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
 
 type TestServer = {
@@ -73,16 +70,6 @@ function connectClient({
     },
   });
 }
-
-describe("sessionUserMatchesHandshake", () => {
-  test("accepts a matching session and handshake user", () => {
-    expect(sessionUserMatchesHandshake("user-1", "user-1")).toBe(true);
-  });
-
-  test("rejects a mismatched handshake user", () => {
-    expect(sessionUserMatchesHandshake("user-1", "user-2")).toBe(false);
-  });
-});
 
 describe("authSocketMiddleware", () => {
   let client: ClientSocket | undefined;

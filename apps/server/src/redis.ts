@@ -23,8 +23,8 @@ redis.on("connect", () => {
   console.log("Connected to Redis Session Store!");
 });
 
-export async function closeRedis(): Promise<void> {
-  if (redis.status === "end") {
+export async function closeRedis(client: Redis = redis): Promise<void> {
+  if (client.status === "end") {
     return;
   }
 
@@ -33,9 +33,9 @@ export async function closeRedis(): Promise<void> {
       resolve();
     };
 
-    redis.once("end", finish);
-    void redis.quit().catch(() => {
-      redis.disconnect();
+    client.once("end", finish);
+    void client.quit().catch(() => {
+      client.disconnect();
       finish();
     });
   });

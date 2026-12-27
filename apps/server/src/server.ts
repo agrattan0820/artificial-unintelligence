@@ -13,8 +13,14 @@ import { roomRoutes } from "./routes/room.route";
 import type { ClientToServerEvents, ServerToClientEvents } from "./types";
 import { gameRoutes } from "./routes/game.route";
 import { generationRoutes } from "./routes/generation.route";
-import { checkIfExistingUser } from "./handlers/connection.handler";
-import { registerSocketHandlers } from "./handlers/register";
+import {
+  checkIfExistingUser,
+  connectionSocketHandlers,
+} from "./handlers/connection.handler";
+import { roomSocketHandlers } from "./handlers/room.handler";
+import { gameSocketHandlers } from "./handlers/game.handler";
+import { generationSocketHandlers } from "./handlers/generation.handler";
+import { voteSocketHandlers } from "./handlers/vote.handler";
 import { authSocketMiddleware } from "./middleware/auth.middleware";
 import { checkUserSession } from "./services/user.service";
 import redis, { closeRedis } from "./redis";
@@ -151,7 +157,11 @@ export function buildServer() {
   io.on("connection", (socket) => {
     console.log("[CONNECTION]", socket.id);
 
-    registerSocketHandlers(io, socket);
+    connectionSocketHandlers(io, socket);
+    roomSocketHandlers(io, socket);
+    gameSocketHandlers(io, socket);
+    generationSocketHandlers(io, socket);
+    voteSocketHandlers(io, socket);
 
     void checkIfExistingUser(io, socket).catch((error: unknown) => {
       console.error("Failed to initialize socket connection", error);

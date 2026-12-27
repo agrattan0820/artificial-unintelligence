@@ -15,22 +15,6 @@ function readParam(value: string | string[] | undefined): string {
   return typeof value === "string" ? value : "";
 }
 
-function updateSocketAuth({
-  userId,
-  roomCode,
-  gameId,
-}: {
-  userId: string;
-  roomCode: string;
-  gameId: string;
-}) {
-  socket.auth = {
-    userId,
-    roomCode,
-    gameId,
-  };
-}
-
 function rejoinRoomFromAuth() {
   const auth: unknown = socket.auth;
   if (!isRecord(auth)) {
@@ -84,11 +68,11 @@ export default function SocketProvider({
   };
 
   useEffect(() => {
-    updateSocketAuth({
+    socket.auth = {
       userId: session.user.id,
       roomCode,
       gameId,
-    });
+    };
   }, [gameId, roomCode, session.user.id]);
 
   useEffect(() => {
