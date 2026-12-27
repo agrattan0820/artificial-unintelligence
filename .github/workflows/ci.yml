@@ -14,7 +14,9 @@ jobs:
    TURBO_TEAM: ${{ vars.TURBO_TEAM }}
    DATABASE_URL: ${{ secrets.DATABASE_URL }}
    POSTGRES_URL: ${{ secrets.POSTGRES_URL }}
-   NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
+   # Dependabot PRs cannot read repository secrets, so GitHub injects "".
+   # NextAuth parses NEXTAUTH_URL during `next build` and crashes on an empty value.
+   NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL || 'http://localhost:3000' }}
    NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
    GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
    GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
