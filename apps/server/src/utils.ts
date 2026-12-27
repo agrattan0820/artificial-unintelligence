@@ -121,21 +121,6 @@ export function getPersistedFaceOffProgress(state: string): {
   }
 }
 
-const GAME_STATE_ORDER = [
-  "START_GAME",
-  "connectingToMainframe",
-  "connectionEstablished",
-  "prompt",
-  "promptSubmitted",
-  "promptDone",
-  "faceOff",
-  "faceOffResults",
-  "nextRound",
-  "winnerLeadUp",
-  "winner",
-  "leaderboard",
-] as const;
-
 export function getGameStateValue(state: string): string {
   if (state === "START_GAME") {
     return state;
@@ -149,16 +134,46 @@ export function getGameStateValue(state: string): string {
   return parsed.value;
 }
 
+function gamePhaseScore(value: string, questionIdx: number): number {
+  switch (value) {
+    case "START_GAME":
+      return 0;
+    case "connectingToMainframe":
+      return 1;
+    case "connectionEstablished":
+      return 2;
+    case "nextRound":
+      return 3;
+    case "prompt":
+      return 4;
+    case "promptSubmitted":
+      return 5;
+    case "promptDone":
+      return 6;
+    case "faceOff":
+      return 10 + questionIdx * 2;
+    case "faceOffResults":
+      return 11 + questionIdx * 2;
+    case "winnerLeadUp":
+      return 200;
+    case "winner":
+      return 201;
+    case "leaderboard":
+      return 202;
+    default:
+      return 0;
+  }
+}
+
 function readGameProgress(
   state: string,
   round: number,
 ): {
   round: number;
-  stateIndex: number;
-  questionIdx: number;
+  phaseScore: number;
 } {
   if (state === "START_GAME") {
-    return { round, stateIndex: 0, questionIdx: 0 };
+    return { round, phaseScore: 0 };
   }
 
   const parsed = parseJson(state);
@@ -169,14 +184,10 @@ function readGameProgress(
   const context = isRecord(parsed.context) ? parsed.context : {};
   const questionIdx =
     typeof context.questionIdx === "number" ? context.questionIdx : 0;
-  const stateIndex = GAME_STATE_ORDER.indexOf(
-    parsed.value as (typeof GAME_STATE_ORDER)[number],
-  );
 
   return {
     round,
-    stateIndex: stateIndex === -1 ? 0 : stateIndex,
-    questionIdx,
+    phaseScore: gamePhaseScore(parsed.value, questionIdx),
   };
 }
 
@@ -197,10 +208,7 @@ export function isGameProgressBehind({
   if (incoming.round !== current.round) {
     return incoming.round < current.round;
   }
-  if (incoming.stateIndex !== current.stateIndex) {
-    return incoming.stateIndex < current.stateIndex;
-  }
-  return incoming.questionIdx < current.questionIdx;
+  return incoming.phaseScore < current.phaseScore;
 }
 
 export function parseCachedGameState(cacheValue: string): {

@@ -149,4 +149,38 @@ describe("isGameProgressBehind", () => {
       }),
     ).toBe(false);
   });
+
+  test("allows the next face-off after results", () => {
+    expect(
+      isGameProgressBehind({
+        incomingState: JSON.stringify({
+          value: "faceOff",
+          context: { questionIdx: 1 },
+        }),
+        incomingRound: 1,
+        currentState: JSON.stringify({
+          value: "faceOffResults",
+          context: { questionIdx: 0 },
+        }),
+        currentRound: 1,
+      }),
+    ).toBe(false);
+  });
+
+  test("allows prompt after the incremented nextRound state", () => {
+    expect(
+      isGameProgressBehind({
+        incomingState: JSON.stringify({
+          value: "prompt",
+          context: { questionIdx: 0 },
+        }),
+        incomingRound: 2,
+        currentState: JSON.stringify({
+          value: "nextRound",
+          context: { questionIdx: 0 },
+        }),
+        currentRound: 2,
+      }),
+    ).toBe(false);
+  });
 });

@@ -18,7 +18,6 @@ import {
 } from "@ai/utils/parse";
 import {
   CurrentGameComponent,
-  GAME_STATE_VALUES,
   gameMachine,
   isGameStateValue,
   type GameStateValue,
@@ -77,6 +76,33 @@ function readSnapshotContext(snapshot: SnapshotFrom<typeof gameMachine>): {
   return { round, questionIdx };
 }
 
+function gamePhaseScore(value: GameStateValue, questionIdx: number): number {
+  switch (value) {
+    case "connectingToMainframe":
+      return 0;
+    case "connectionEstablished":
+      return 1;
+    case "nextRound":
+      return 2;
+    case "prompt":
+      return 3;
+    case "promptSubmitted":
+      return 4;
+    case "promptDone":
+      return 5;
+    case "faceOff":
+      return 10 + questionIdx * 2;
+    case "faceOffResults":
+      return 11 + questionIdx * 2;
+    case "winnerLeadUp":
+      return 200;
+    case "winner":
+      return 201;
+    case "leaderboard":
+      return 202;
+  }
+}
+
 function gameProgressRank({
   value,
   round,
@@ -86,7 +112,7 @@ function gameProgressRank({
   round: number;
   questionIdx: number;
 }): number {
-  return round * 1_000 + GAME_STATE_VALUES.indexOf(value) * 10 + questionIdx;
+  return round * 1_000 + gamePhaseScore(value, questionIdx);
 }
 
 // ! ----------> COMPONENTS <----------
