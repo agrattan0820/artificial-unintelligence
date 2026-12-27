@@ -66,6 +66,15 @@ describe("deterministic gates", () => {
       true,
     );
     assert.equal(
+      checkSingleBeat("The U.S. I-95 mascot nobody asked").passed,
+      true,
+    );
+    assert.equal(checkSingleBeat("Dr. I/O at the haunted office").passed, true);
+    assert.equal(
+      checkSingleBeat("The U.S. I.R.S. mascot nobody asked").passed,
+      true,
+    );
+    assert.equal(
       checkLength("What's really at the end of a rainbow").passed,
       true,
     );
