@@ -23,21 +23,24 @@ describe("disconnect grace period", () => {
     expect(getDisconnectGraceMs()).toBe(250);
   });
 
-  test("finalizes a disconnect after the grace period", () => {
-    jest.useFakeTimers();
+  test("finalizes a disconnect after the grace period", async () => {
     const onExpire = jest.fn(() => undefined);
 
     schedulePendingDisconnect({
       userId: "user-1",
       roomCode: "room-1",
-      graceMs: 50,
+      graceMs: 40,
       onExpire,
     });
 
-    jest.advanceTimersByTime(49);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
     expect(onExpire).not.toHaveBeenCalled();
 
-    jest.advanceTimersByTime(1);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 40);
+    });
     expect(onExpire).toHaveBeenCalledTimes(1);
     expect(cancelPendingDisconnect("user-1", "room-1")).toBe(false);
   });
@@ -56,6 +59,40 @@ describe("disconnect grace period", () => {
     expect(cancelPendingDisconnect("user-1", "room-1")).toBe(true);
     jest.advanceTimersByTime(100);
     expect(onExpire).not.toHaveBeenCalled();
+    expect(cancelPendingDisconnect("user-1", "room-1")).toBe(false);
+  });
+
+  test("keeps an in-flight finalize cancellable until it finishes", async () => {
+    let releaseFinalize: (() => void) | undefined;
+    let sawCancelled = false;
+    const onExpire = jest.fn(
+      (isCancelled: () => boolean) =>
+        new Promise<void>((resolve) => {
+          releaseFinalize = () => {
+            sawCancelled = isCancelled();
+            resolve();
+          };
+        }),
+    );
+
+    schedulePendingDisconnect({
+      userId: "user-1",
+      roomCode: "room-1",
+      graceMs: 20,
+      onExpire,
+    });
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 40);
+    });
+    expect(onExpire).toHaveBeenCalledTimes(1);
+    expect(cancelPendingDisconnect("user-1", "room-1")).toBe(true);
+
+    releaseFinalize?.();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(sawCancelled).toBe(true);
     expect(cancelPendingDisconnect("user-1", "room-1")).toBe(false);
   });
 

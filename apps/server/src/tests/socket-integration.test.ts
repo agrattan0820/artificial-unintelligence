@@ -162,6 +162,10 @@ describeIntegration("socket.io integration", () => {
       throw new Error("Failed to create integration game");
     }
     gameId = createdGame.id;
+    await db.insert(usersToGames).values([
+      { userId: hostId, gameId },
+      { userId: guestId, gameId },
+    ]);
 
     const built = buildServer();
     await new Promise<void>((resolve) => {
@@ -370,8 +374,105 @@ describeIntegration("socket.io integration", () => {
       .onConflictDoNothing();
   });
 
+  test("does not force lobby players into a game they never joined", async () => {
+    const currentApp = requireApp();
+    const lateId = crypto.randomUUID();
+    const lateSession = `session-${crypto.randomUUID()}`;
+
+    await db.insert(usersTable).values({
+      id: lateId,
+      nickname: "Late",
+      email: `${lateId}@example.test`,
+    });
+    await db.insert(sessions).values({
+      sessionToken: lateSession,
+      userId: lateId,
+      expires: new Date(Date.now() + 60_000),
+    });
+    await db.insert(usersToRooms).values({ userId: lateId, roomCode });
+
+    const client = connectPlayer({
+      url: currentApp.url,
+      userId: lateId,
+      sessionToken: lateSession,
+      roomCode,
+    });
+    clients.push(client);
+
+    await waitForEvent(client, "roomState");
+
+    const unexpectedStart = waitForEvent(client, "startGame", 300).then(
+      () => "startGame",
+      () => "timeout",
+    );
+    await expect(unexpectedStart).resolves.toBe("timeout");
+
+    await db.delete(usersToRooms).where(eq(usersToRooms.userId, lateId));
+    await db.delete(sessions).where(eq(sessions.userId, lateId));
+    await db.delete(usersTable).where(eq(usersTable.id, lateId));
+  });
+
+  test("rejects room events whose payload user does not match the handshake", async () => {
+    const currentApp = requireApp();
+    const { hostId, guestId, hostSession } = requireUsers();
+    const client = connectPlayer({
+      url: currentApp.url,
+      userId: hostId,
+      sessionToken: hostSession,
+      roomCode: "",
+    });
+    clients.push(client);
+
+    const errorEvent = waitForEvent<string>(client, "error");
+    client.on("connect", () => {
+      client.emit("connectToRoom", { code: roomCode, userId: guestId });
+    });
+
+    await expect(errorEvent).resolves.toBe("Unauthorized");
+  });
+
   test("uses the Redis adapter for room broadcasts", () => {
     const currentApp = requireApp();
     expect(currentApp.io.of("/").adapter.constructor.name).toMatch(/Redis/i);
+  });
+
+  test("persists pending disconnects and finalizes them after restore", async () => {
+    const currentApp = requireApp();
+    const { guestId } = requireUsers();
+    const { getRoom } = await import("../services/room.service");
+    const {
+      persistPendingDisconnect,
+      listPersistedPendingDisconnects,
+      clearPersistedPendingDisconnect,
+    } = await import("../helpers/pending-disconnect-store");
+    const { restorePendingDisconnects } =
+      await import("../handlers/connection.handler");
+
+    await persistPendingDisconnect({
+      userId: guestId,
+      roomCode,
+      gameId: String(gameId),
+      graceMs: 0,
+    });
+
+    const persisted = await listPersistedPendingDisconnects();
+    expect(
+      persisted.some(
+        (entry) => entry.userId === guestId && entry.roomCode === roomCode,
+      ),
+    ).toBe(true);
+
+    await restorePendingDisconnects(currentApp.io);
+
+    const roomInfo = await getRoom({ code: roomCode });
+    expect(roomInfo?.players.some((player) => player.id === guestId)).toBe(
+      false,
+    );
+
+    await clearPersistedPendingDisconnect(guestId, roomCode);
+    await db
+      .insert(usersToRooms)
+      .values({ userId: guestId, roomCode })
+      .onConflictDoNothing();
   });
 });

@@ -4,8 +4,19 @@ import type { ClientToServerEvents, ServerToClientEvents } from "../types";
 import { getRoom, joinRoom } from "../services/room.service";
 import { getSocketHandshakeAuth, handleSocketError } from "../utils";
 import { parseConnectToRoom, parseLeaveRoom } from "../parse";
-import { cancelPendingDisconnect } from "../helpers/disconnect-grace";
+import { cancelRoomDisconnect } from "./connection.handler";
 import { releaseRoomMembership } from "../helpers/room-membership";
+
+function requireHandshakeUser(
+  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
+  payloadUserId: string,
+): string {
+  const { userId } = getSocketHandshakeAuth(socket);
+  if (!userId || userId !== payloadUserId) {
+    throw new Error("Unauthorized");
+  }
+  return userId;
+}
 
 export function roomSocketHandlers(
   io: Server<ClientToServerEvents, ServerToClientEvents>,
@@ -16,7 +27,7 @@ export function roomSocketHandlers(
     try {
       const data = parseConnectToRoom(payload);
       code = data.code;
-      const { userId } = data;
+      const userId = requireHandshakeUser(socket, data.userId);
       let roomInfo = await getRoom({ code });
 
       if (!roomInfo) {
@@ -33,7 +44,7 @@ export function roomSocketHandlers(
         return;
       }
 
-      cancelPendingDisconnect(userId, code);
+      await cancelRoomDisconnect(userId, code);
 
       if (!playerInRoom) {
         await joinRoom({ userId: userId, code });
@@ -54,9 +65,10 @@ export function roomSocketHandlers(
   socket.on("leaveRoom", async (payload) => {
     let code: string | undefined;
     try {
-      const { userId, code: roomCode } = parseLeaveRoom(payload);
+      const { userId: payloadUserId, code: roomCode } = parseLeaveRoom(payload);
       code = roomCode;
-      cancelPendingDisconnect(userId, roomCode);
+      const userId = requireHandshakeUser(socket, payloadUserId);
+      await cancelRoomDisconnect(userId, roomCode);
 
       const { gameId } = getSocketHandshakeAuth(socket);
       const roomInfo = await releaseRoomMembership({

@@ -22,6 +22,11 @@ export function voteSocketHandlers(
   socket.on("voteSubmitted", async (payload) => {
     try {
       const data = parseVoteSubmitted(payload);
+      const { userId } = getSocketHandshakeAuth(socket);
+      if (!userId || userId !== data.userId) {
+        throw new Error("Unauthorized");
+      }
+
       const gameInfo = await getGameInfo({ gameId: data.gameId });
 
       if (!gameInfo) {
@@ -29,8 +34,17 @@ export function voteSocketHandlers(
         return;
       }
 
+      const existingVotes = await getVotesByQuestionId({
+        questionId: data.questionId,
+        gameId: data.gameId,
+      });
+      if (existingVotes.some((entry) => entry.user.id === userId)) {
+        io.to(gameInfo.game.roomCode).emit("votedPlayers", existingVotes);
+        return;
+      }
+
       await createVote({
-        userId: data.userId,
+        userId,
         generationId: data.generationId,
       });
 

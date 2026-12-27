@@ -243,6 +243,7 @@ export const CurrentGameComponent = ({
           <FaceOff
             gameInfo={gameInfo}
             currQuestionGenerations={currFaceOffQuestion}
+            votedPlayers={votedPlayers}
             session={session}
           />
         </TransitionWrapper>
