@@ -858,7 +858,7 @@ describeIntegration("socket.io integration", () => {
     clients.push(reconnected);
 
     const [nextGameId, gameState] = await Promise.all([
-      waitForEvent<number>(reconnected, "startGame"),
+      waitForEvent<number>(reconnected, "playAnotherGame"),
       waitForEvent<{ game: { id: number } }>(reconnected, "gameState"),
     ]);
     expect(nextGameId).toBe(newGame.id);
@@ -949,8 +949,12 @@ describeIntegration("socket.io integration", () => {
     });
     clients.push(reconnected);
 
-    const unexpectedNavigate = waitForEvent(reconnected, "startGame", 300).then(
-      () => "startGame",
+    const unexpectedNavigate = waitForEvent(
+      reconnected,
+      "playAnotherGame",
+      300,
+    ).then(
+      () => "playAnotherGame",
       () => "timeout",
     );
     const gameState = await waitForEvent<{ game: { id: number } }>(
@@ -1046,8 +1050,12 @@ describeIntegration("socket.io integration", () => {
     });
     clients.push(reconnected);
 
-    const unexpectedNavigate = waitForEvent(reconnected, "startGame", 300).then(
-      () => "startGame",
+    const unexpectedNavigate = waitForEvent(
+      reconnected,
+      "playAnotherGame",
+      300,
+    ).then(
+      () => "playAnotherGame",
       () => "timeout",
     );
     const gameState = await waitForEvent<{ game: { id: number } }>(

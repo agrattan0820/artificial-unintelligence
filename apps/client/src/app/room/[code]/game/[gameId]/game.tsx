@@ -211,18 +211,6 @@ export default function Game({ gameInfo, session }: GameProps) {
   const handlePlayAnotherGame = useCallback(
     (gameIdValue: unknown) => {
       try {
-        send({ type: "NEXT" });
-        navigateToGame(gameIdValue);
-      } catch (error) {
-        Sentry.captureException(error);
-      }
-    },
-    [navigateToGame, send],
-  );
-
-  const handleStartGame = useCallback(
-    (gameIdValue: unknown) => {
-      try {
         navigateToGame(gameIdValue);
       } catch (error) {
         Sentry.captureException(error);
@@ -360,7 +348,6 @@ export default function Game({ gameInfo, session }: GameProps) {
     socket.on("submittedPlayers", handleSubmittedPlayers);
     socket.on("votedPlayers", handleVotedPlayers);
     socket.on("playAnotherGame", handlePlayAnotherGame);
-    socket.on("startGame", handleStartGame);
     socket.on("gameState", handleGameState);
 
     return () => {
@@ -369,14 +356,12 @@ export default function Game({ gameInfo, session }: GameProps) {
       socket.off("submittedPlayers", handleSubmittedPlayers);
       socket.off("votedPlayers", handleVotedPlayers);
       socket.off("playAnotherGame", handlePlayAnotherGame);
-      socket.off("startGame", handleStartGame);
       socket.off("gameState", handleGameState);
     };
   }, [
     actor,
     gameInfo.game.id,
     handlePlayAnotherGame,
-    handleStartGame,
     send,
     session.user.id,
     socket,

@@ -261,8 +261,10 @@ async function emitGameSnapshot({
     players: gameInfo.players,
   });
 
-  if (!gameId || String(gameInfo.game.id) !== gameId) {
+  if (!gameId) {
     socket.emit("startGame", gameInfo.game.id);
+  } else if (String(gameInfo.game.id) !== gameId) {
+    socket.emit("playAnotherGame", gameInfo.game.id);
   }
   socket.emit("gameState", gamePageInfo);
 }
