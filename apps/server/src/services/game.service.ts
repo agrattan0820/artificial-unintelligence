@@ -12,11 +12,12 @@ import {
   votes,
 } from "database";
 import {
+  getFaceOffGenerations,
   getGameRoundGenerations,
   getSubmittedPlayers,
 } from "./generation.service";
-import { getVotesByGameRound } from "./vote.service";
-import { requireFirst } from "../utils";
+import { getVotesByGameRound, getVotesByQuestionId } from "./vote.service";
+import { getPersistedFaceOffProgress, requireFirst } from "../utils";
 
 export async function createGame({ code }: { code: string }) {
   const newGame: NewGame = {
@@ -128,7 +129,45 @@ export async function getGamePageInfo({
     gameRoundGenerations,
     submittedPlayers,
     votedPlayers,
+    faceOffComplete: await isCurrentFaceOffComplete({
+      game,
+      playerCount: players.length,
+    }),
   };
+}
+
+async function isCurrentFaceOffComplete({
+  game,
+  playerCount,
+}: {
+  game: Game;
+  playerCount: number;
+}) {
+  const progress = getPersistedFaceOffProgress(game.state);
+  if (!progress.inFaceOff) {
+    return false;
+  }
+
+  const faceOffGenerations = await getFaceOffGenerations({
+    gameId: game.id,
+    round: game.round,
+  });
+  const questionIds = [
+    ...new Set(
+      faceOffGenerations.map((generation) => generation.generation.questionId),
+    ),
+  ];
+  const questionId = questionIds[progress.questionIdx];
+  if (questionId === undefined) {
+    return false;
+  }
+
+  const questionVotes = await getVotesByQuestionId({
+    questionId,
+    gameId: game.id,
+  });
+  const totalNeeded = playerCount - 2;
+  return questionVotes.length >= totalNeeded && questionVotes.length > 0;
 }
 
 export async function updateGame({

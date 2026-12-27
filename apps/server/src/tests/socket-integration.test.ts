@@ -288,10 +288,10 @@ describeIntegration("socket.io integration", () => {
         reconnected,
         "roomState",
       ),
-      waitForEvent<{ game: { id: number; state: string } }>(
-        reconnected,
-        "gameState",
-      ),
+      waitForEvent<{
+        game: { id: number; state: string };
+        faceOffComplete: boolean;
+      }>(reconnected, "gameState"),
     ]);
 
     expect(roomState.code).toBe(roomCode);
@@ -299,6 +299,7 @@ describeIntegration("socket.io integration", () => {
       true,
     );
     expect(gameState.game.id).toBe(gameId);
+    expect(gameState.faceOffComplete).toBe(false);
   });
 
   test("keeps a player in the room when they reconnect within the grace period", async () => {

@@ -68,6 +68,7 @@ export type GameInfo = {
   gameRoundGenerations: GameRoundGeneration[];
   submittedPlayers: string[];
   votedPlayers: UserVote[];
+  faceOffComplete: boolean;
 };
 
 export type QuestionGenerations = {

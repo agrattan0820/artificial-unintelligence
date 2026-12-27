@@ -13,6 +13,7 @@ import {
 } from "database";
 import { eq, inArray } from "drizzle-orm";
 
+import { getGameInfo, getGamePageInfo } from "../services/game.service";
 import { submitVoteForFaceOff } from "../services/vote.service";
 
 function isLocalDatabaseUrl(url: string | undefined): boolean {
@@ -175,6 +176,16 @@ describeVotes("vote transaction scoring", () => {
 
   test("scores a completed face-off in the same locked transaction", async () => {
     const faceOff = await seedFaceOff();
+    const initialGameInfo = await getGameInfo({ gameId: faceOff.gameId });
+    if (!initialGameInfo) {
+      throw new Error("Expected vote test game info");
+    }
+    await expect(
+      getGamePageInfo({
+        game: initialGameInfo.game,
+        players: initialGameInfo.players,
+      }),
+    ).resolves.toMatchObject({ faceOffComplete: false });
 
     const result = await submitVoteForFaceOff({
       gameId: faceOff.gameId,
@@ -200,6 +211,16 @@ describeVotes("vote transaction scoring", () => {
     expect(
       points.find((row) => row.userId === faceOff.playerIds[1])?.points,
     ).toBe(0);
+
+    const gameInfo = await getGameInfo({ gameId: faceOff.gameId });
+    if (!gameInfo) {
+      throw new Error("Expected vote test game info");
+    }
+    const snapshot = await getGamePageInfo({
+      game: gameInfo.game,
+      players: gameInfo.players,
+    });
+    expect(snapshot.faceOffComplete).toBe(true);
   });
 
   test("does not complete or rescore a duplicate vote after the face-off finishes", async () => {

@@ -1,53 +1,10 @@
 import type { Server, Socket } from "socket.io";
 
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
-import {
-  getPersistedFaceOffProgress,
-  getSocketHandshakeAuth,
-  handleSocketError,
-} from "../utils";
+import { getSocketHandshakeAuth, handleSocketError } from "../utils";
 import { getGameInfo } from "../services/game.service";
-import {
-  scoreCompletedFaceOff,
-  submitVoteForFaceOff,
-} from "../services/vote.service";
+import { submitVoteForFaceOff } from "../services/vote.service";
 import { parseVoteSubmitted } from "../parse";
-
-export async function resumeFaceOffsForGame({
-  io,
-  gameId,
-  roomCode,
-  round,
-  playerCount,
-  gameState,
-}: {
-  io: Server<ClientToServerEvents, ServerToClientEvents>;
-  gameId: number;
-  roomCode: string;
-  round: number;
-  playerCount: number;
-  gameState: string;
-}) {
-  const progress = getPersistedFaceOffProgress(gameState);
-  if (!progress.inFaceOff) {
-    return;
-  }
-
-  const scored = await scoreCompletedFaceOff({
-    gameId,
-    round,
-    questionIdx: progress.questionIdx,
-    playerCount,
-    gameState,
-  });
-  if (!scored) {
-    return;
-  }
-
-  io.to(roomCode).emit("serverEvent", {
-    type: "NEXT",
-  });
-}
 
 export function voteSocketHandlers(
   io: Server<ClientToServerEvents, ServerToClientEvents>,

@@ -6,14 +6,18 @@ import {
   getGameInfo,
   getGamePageInfo,
 } from "../services/game.service";
-import { getSocketHandshakeAuth, handleSocketError } from "../utils";
+import {
+  getPersistedFaceOffProgress,
+  getSocketHandshakeAuth,
+  handleSocketError,
+} from "../utils";
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
 import {
   cancelPendingDisconnect,
   schedulePendingDisconnect,
 } from "../helpers/disconnect-grace";
 import { releaseRoomMembership } from "../helpers/room-membership";
-import { resumeFaceOffsForGame } from "./vote.handler";
+import { scoreCompletedFaceOff } from "../services/vote.service";
 
 type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -84,13 +88,11 @@ async function finalizeDisconnect({
 }
 
 async function emitGameSnapshot({
-  io,
   socket,
   userId,
   roomCode,
   gameId,
 }: {
-  io: GameServer;
   socket: GameSocket;
   userId: string;
   roomCode: string;
@@ -117,6 +119,26 @@ async function emitGameSnapshot({
     return;
   }
 
+  const progress = getPersistedFaceOffProgress(gameInfo.game.state);
+  if (progress.inFaceOff) {
+    try {
+      await scoreCompletedFaceOff({
+        gameId: gameInfo.game.id,
+        round: gameInfo.game.round,
+        questionIdx: progress.questionIdx,
+        playerCount: gameInfo.players.length,
+        gameState: gameInfo.game.state,
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        console.error(
+          `Failed to resume face-off scoring for game ${String(gameInfo.game.id)}`,
+          error,
+        );
+      }
+    }
+  }
+
   const gamePageInfo = await getGamePageInfo({
     game: gameInfo.game,
     players: gameInfo.players,
@@ -126,24 +148,6 @@ async function emitGameSnapshot({
     socket.emit("startGame", gameInfo.game.id);
   }
   socket.emit("gameState", gamePageInfo);
-
-  try {
-    await resumeFaceOffsForGame({
-      io,
-      gameId: gameInfo.game.id,
-      roomCode: gameInfo.game.roomCode,
-      round: gameInfo.game.round,
-      playerCount: gameInfo.players.length,
-      gameState: gameInfo.game.state,
-    });
-  } catch (error) {
-    if (error instanceof Error) {
-      console.error(
-        `Failed to resume face-off scoring for game ${String(gameInfo.game.id)}`,
-        error,
-      );
-    }
-  }
 }
 
 function scheduleRoomDisconnect({
@@ -208,7 +212,6 @@ export async function checkIfExistingUser(io: GameServer, socket: GameSocket) {
         }
 
         await emitGameSnapshot({
-          io,
           socket,
           userId,
           roomCode,
