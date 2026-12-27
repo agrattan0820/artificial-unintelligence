@@ -4,6 +4,7 @@ import {
   getJoinedRoomCodes,
   getPersistedFaceOffProgress,
   getSocketHandshakeAuth,
+  isGameProgressBehind,
 } from "../utils";
 
 describe("randomInt", () => {
@@ -111,5 +112,41 @@ describe("getPersistedFaceOffProgress", () => {
         }),
       ),
     ).toEqual({ inFaceOff: false, questionIdx: 2 });
+  });
+});
+
+describe("isGameProgressBehind", () => {
+  test("treats an earlier persisted state as behind the cached state", () => {
+    expect(
+      isGameProgressBehind({
+        incomingState: JSON.stringify({
+          value: "prompt",
+          context: { questionIdx: 0 },
+        }),
+        incomingRound: 1,
+        currentState: JSON.stringify({
+          value: "promptDone",
+          context: { questionIdx: 0 },
+        }),
+        currentRound: 1,
+      }),
+    ).toBe(true);
+  });
+
+  test("allows a later face-off question to advance", () => {
+    expect(
+      isGameProgressBehind({
+        incomingState: JSON.stringify({
+          value: "faceOff",
+          context: { questionIdx: 2 },
+        }),
+        incomingRound: 1,
+        currentState: JSON.stringify({
+          value: "faceOff",
+          context: { questionIdx: 1 },
+        }),
+        currentRound: 1,
+      }),
+    ).toBe(false);
   });
 });

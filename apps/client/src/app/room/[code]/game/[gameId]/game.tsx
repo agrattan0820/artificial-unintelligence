@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { SnapshotFrom } from "xstate";
 import { useMachine } from "@xstate/react";
 import { useQuery } from "@tanstack/react-query";
@@ -18,8 +18,10 @@ import {
 } from "@ai/utils/parse";
 import {
   CurrentGameComponent,
+  GAME_STATE_VALUES,
   gameMachine,
   isGameStateValue,
+  type GameStateValue,
 } from "@ai/components/game/game-machine";
 import { SocketContext } from "@ai/utils/socket-provider";
 import { cn } from "@ai/utils/cn";
@@ -75,6 +77,18 @@ function readSnapshotContext(snapshot: SnapshotFrom<typeof gameMachine>): {
   return { round, questionIdx };
 }
 
+function gameProgressRank({
+  value,
+  round,
+  questionIdx,
+}: {
+  value: GameStateValue;
+  round: number;
+  questionIdx: number;
+}): number {
+  return round * 1_000 + GAME_STATE_VALUES.indexOf(value) * 10 + questionIdx;
+}
+
 // ! ----------> COMPONENTS <----------
 
 export default function Game({ gameInfo, session }: GameProps) {
@@ -95,6 +109,8 @@ export default function Game({ gameInfo, session }: GameProps) {
   const [votedPlayers, setVotedPlayers] = useState<UserVote[]>(
     gameInfo.votedPlayers,
   );
+  const [resyncGeneration, setResyncGeneration] = useState(0);
+  const skipPersistRef = useRef(false);
 
   // Persisted state from server for state machine
   const serverState = parsePersistedGameState(gameInfo.game.state);
@@ -109,6 +125,11 @@ export default function Game({ gameInfo, session }: GameProps) {
 
   // Send updated state to server
   const handleStateChange = useCallback(() => {
+    if (skipPersistRef.current) {
+      skipPersistRef.current = false;
+      return;
+    }
+
     // Don't send state change to backend if it is a `promptSubmitted` state
     if (!state.matches("promptSubmitted")) {
       socket.emit("clientEvent", {
@@ -205,13 +226,21 @@ export default function Game({ gameInfo, session }: GameProps) {
     const handleGameState = (payload: unknown) => {
       try {
         const nextGameInfo = parseGameInfo(payload);
+        if (nextGameInfo.game.id !== gameInfo.game.id) {
+          return;
+        }
+
         setLiveGameInfo(nextGameInfo);
         setHostId(nextGameInfo.hostId);
         setSubmittedPlayerIds(new Set(nextGameInfo.submittedPlayers));
         setVotedPlayers(nextGameInfo.votedPlayers);
+        setResyncGeneration((generation) => generation + 1);
 
         const persisted = parsePersistedGameState(nextGameInfo.game.state);
         const current = actor.getSnapshot();
+        const currentValue = isGameStateValue(current.value)
+          ? current.value
+          : undefined;
 
         if (!persisted) {
           if (nextGameInfo.faceOffComplete && current.matches("faceOff")) {
@@ -224,12 +253,23 @@ export default function Game({ gameInfo, session }: GameProps) {
           return;
         }
 
-        const targetValue =
+        let targetValue: GameStateValue =
           nextGameInfo.faceOffComplete && persisted.value === "faceOff"
             ? "faceOffResults"
             : persisted.value;
         const { round: persistedRound, questionIdx } =
           readSnapshotContext(persisted);
+
+        if (
+          (targetValue === "prompt" || targetValue === "promptSubmitted") &&
+          nextGameInfo.submittedPlayers.includes(session.user.id)
+        ) {
+          targetValue =
+            nextGameInfo.submittedPlayers.length >= nextGameInfo.players.length
+              ? "promptDone"
+              : "promptSubmitted";
+        }
+
         const alreadySynced =
           current.value === targetValue &&
           current.context.round === persistedRound &&
@@ -239,6 +279,23 @@ export default function Game({ gameInfo, session }: GameProps) {
           return;
         }
 
+        if (
+          currentValue !== undefined &&
+          gameProgressRank({
+            value: currentValue,
+            round: current.context.round,
+            questionIdx: current.context.questionIdx,
+          }) >
+            gameProgressRank({
+              value: targetValue,
+              round: persistedRound,
+              questionIdx,
+            })
+        ) {
+          return;
+        }
+
+        skipPersistRef.current = true;
         send({
           type: "SYNC",
           value: targetValue,
@@ -266,7 +323,14 @@ export default function Game({ gameInfo, session }: GameProps) {
       socket.off("playAnotherGame", handlePlayAnotherGame);
       socket.off("gameState", handleGameState);
     };
-  }, [actor, handlePlayAnotherGame, send, socket]);
+  }, [
+    actor,
+    gameInfo.game.id,
+    handlePlayAnotherGame,
+    send,
+    session.user.id,
+    socket,
+  ]);
 
   return (
     <main
@@ -293,6 +357,7 @@ export default function Game({ gameInfo, session }: GameProps) {
             submittedPlayerIds={submittedPlayerIds}
             currFaceOffQuestion={currFaceOffQuestion}
             votedPlayers={votedPlayers}
+            resyncGeneration={resyncGeneration}
             leaderboard={leaderboard}
             session={session}
           />

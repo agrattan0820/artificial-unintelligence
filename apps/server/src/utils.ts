@@ -121,6 +121,21 @@ export function getPersistedFaceOffProgress(state: string): {
   }
 }
 
+const GAME_STATE_ORDER = [
+  "START_GAME",
+  "connectingToMainframe",
+  "connectionEstablished",
+  "prompt",
+  "promptSubmitted",
+  "promptDone",
+  "faceOff",
+  "faceOffResults",
+  "nextRound",
+  "winnerLeadUp",
+  "winner",
+  "leaderboard",
+] as const;
+
 export function getGameStateValue(state: string): string {
   if (state === "START_GAME") {
     return state;
@@ -132,6 +147,60 @@ export function getGameStateValue(state: string): string {
   }
 
   return parsed.value;
+}
+
+function readGameProgress(
+  state: string,
+  round: number,
+): {
+  round: number;
+  stateIndex: number;
+  questionIdx: number;
+} {
+  if (state === "START_GAME") {
+    return { round, stateIndex: 0, questionIdx: 0 };
+  }
+
+  const parsed = parseJson(state);
+  if (!isRecord(parsed) || typeof parsed.value !== "string") {
+    throw new Error("Invalid game state payload");
+  }
+
+  const context = isRecord(parsed.context) ? parsed.context : {};
+  const questionIdx =
+    typeof context.questionIdx === "number" ? context.questionIdx : 0;
+  const stateIndex = GAME_STATE_ORDER.indexOf(
+    parsed.value as (typeof GAME_STATE_ORDER)[number],
+  );
+
+  return {
+    round,
+    stateIndex: stateIndex === -1 ? 0 : stateIndex,
+    questionIdx,
+  };
+}
+
+export function isGameProgressBehind({
+  incomingState,
+  incomingRound,
+  currentState,
+  currentRound,
+}: {
+  incomingState: string;
+  incomingRound: number;
+  currentState: string;
+  currentRound: number;
+}): boolean {
+  const incoming = readGameProgress(incomingState, incomingRound);
+  const current = readGameProgress(currentState, currentRound);
+
+  if (incoming.round !== current.round) {
+    return incoming.round < current.round;
+  }
+  if (incoming.stateIndex !== current.stateIndex) {
+    return incoming.stateIndex < current.stateIndex;
+  }
+  return incoming.questionIdx < current.questionIdx;
 }
 
 export function parseCachedGameState(cacheValue: string): {

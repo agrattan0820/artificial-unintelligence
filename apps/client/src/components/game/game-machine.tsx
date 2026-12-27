@@ -201,6 +201,7 @@ export const gameMachine = createMachine(
             {
               guard: "completedCurrentRound",
               target: "nextRound",
+              actions: "startNewRound",
             },
             {
               target: "faceOff",
@@ -211,7 +212,6 @@ export const gameMachine = createMachine(
       },
 
       nextRound: {
-        entry: "startNewRound",
         after: {
           4000: "prompt",
         },
@@ -282,6 +282,7 @@ export const CurrentGameComponent = ({
   submittedPlayerIds,
   currFaceOffQuestion,
   votedPlayers,
+  resyncGeneration,
   leaderboard,
   session,
 }: {
@@ -292,6 +293,7 @@ export const CurrentGameComponent = ({
   submittedPlayerIds: Set<string>;
   currFaceOffQuestion: QuestionGenerations | undefined;
   votedPlayers: UserVote[];
+  resyncGeneration: number;
   leaderboard: GetGameLeaderboardResponse | undefined;
   session: Session;
 }) => {
@@ -342,7 +344,9 @@ export const CurrentGameComponent = ({
     }
     case "faceOff": {
       return (
-        <TransitionWrapper key="faceOff">
+        <TransitionWrapper
+          key={`faceOff-${String(currFaceOffQuestion?.question.id ?? "pending")}-${String(resyncGeneration)}`}
+        >
           <FaceOff
             gameInfo={gameInfo}
             currQuestionGenerations={currFaceOffQuestion}

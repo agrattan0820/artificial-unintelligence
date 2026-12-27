@@ -12,6 +12,7 @@ import {
   getGameStateValue,
   getSocketHandshakeAuth,
   handleSocketError,
+  isGameProgressBehind,
   parseCachedGameState,
 } from "../utils";
 import { parseClientEvent, parseNonEmptyString } from "../parse";
@@ -115,6 +116,17 @@ export function gameSocketHandlers(
       if (cacheValue) {
         const parsedGameState = parseCachedGameState(cacheValue);
         gameStateValue = getGameStateValue(parsedGameState.state);
+
+        if (
+          isGameProgressBehind({
+            incomingState: state,
+            incomingRound: round,
+            currentState: parsedGameState.state,
+            currentRound: parsedGameState.round,
+          })
+        ) {
+          return;
+        }
       }
 
       const clientStateValue = getGameStateValue(state);
