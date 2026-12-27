@@ -14,6 +14,7 @@ import {
   createHttpClient,
   createMockClient,
   resolveProvider,
+  type ProviderName,
 } from "./model.js";
 import { generateOnly, runCalibration, runPipeline } from "./pipeline.js";
 import { renderCalibrationMarkdown, renderReviewMarkdown } from "./review.js";
@@ -97,7 +98,55 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
   };
 }
 
-function defaultModels(mock: boolean): {
+function uniqueModels(models: readonly string[]): string[] {
+  return [...new Set(models)];
+}
+
+function providerDefaults(provider: ProviderName): {
+  generateModel: string;
+  simulateModel: string;
+  judgeModels: string[];
+} {
+  switch (provider) {
+    case "openai":
+      return {
+        generateModel: "gpt-4.1-mini",
+        simulateModel: "gpt-4.1-mini",
+        judgeModels: ["gpt-4.1-mini", "gpt-4.1", "gpt-4o"],
+      };
+    case "gateway":
+      return {
+        generateModel: "openai/gpt-4.1-mini",
+        simulateModel: "openai/gpt-4.1-mini",
+        judgeModels: [
+          "openai/gpt-4.1-mini",
+          "openai/gpt-4.1",
+          "anthropic/claude-sonnet-4.6",
+        ],
+      };
+    case "xai":
+      return {
+        generateModel: "grok-3-mini",
+        simulateModel: "grok-3-mini",
+        judgeModels: ["grok-3-mini", "grok-3", "grok-4"],
+      };
+    case "anthropic":
+      return {
+        generateModel: "claude-sonnet-4-6",
+        simulateModel: "claude-sonnet-4-6",
+        judgeModels: [
+          "claude-sonnet-4-6",
+          "claude-opus-4-6",
+          "claude-haiku-4-5",
+        ],
+      };
+  }
+}
+
+function defaultModels(
+  mock: boolean,
+  provider: ProviderName | undefined,
+): {
   generateModel: string;
   simulateModel: string;
   judgeModels: string[];
@@ -109,21 +158,29 @@ function defaultModels(mock: boolean): {
       judgeModels: ["mock-judge-a", "mock-judge-b", "mock-judge-c"],
     };
   }
+  if (provider === undefined) {
+    throw new Error("Live runs require a resolved model provider");
+  }
+  const defaults = providerDefaults(provider);
   const judges = process.env.PROMPT_EVALS_JUDGE_MODELS?.split(",")
     .map((model) => model.trim())
     .filter((model) => model !== "");
   return {
-    generateModel: process.env.PROMPT_EVALS_GENERATE_MODEL ?? "gpt-4.1-mini",
-    simulateModel: process.env.PROMPT_EVALS_SIMULATE_MODEL ?? "gpt-4.1-mini",
-    judgeModels:
-      judges !== undefined && judges.length > 0
-        ? judges
-        : ["gpt-4.1-mini", "gpt-4.1", "gpt-4.1-mini"],
+    generateModel:
+      process.env.PROMPT_EVALS_GENERATE_MODEL ?? defaults.generateModel,
+    simulateModel:
+      process.env.PROMPT_EVALS_SIMULATE_MODEL ?? defaults.simulateModel,
+    judgeModels: uniqueModels(
+      judges !== undefined && judges.length > 0 ? judges : defaults.judgeModels,
+    ),
   };
 }
 
-function toConfig(args: CliArgs): PipelineConfig {
-  const models = defaultModels(args.mock);
+function toConfig(
+  args: CliArgs,
+  provider: ProviderName | undefined,
+): PipelineConfig {
+  const models = defaultModels(args.mock, provider);
   const embeddingModel = process.env.PROMPT_EVALS_EMBEDDING_MODEL;
   return {
     mock: args.mock,
@@ -177,10 +234,10 @@ async function main(argv: readonly string[]): Promise<void> {
     return;
   }
 
-  const config = toConfig(args);
-  const client = args.mock
-    ? createMockClient()
-    : createHttpClient(resolveProvider());
+  const provider = args.mock ? undefined : resolveProvider();
+  const config = toConfig(args, provider?.name);
+  const client =
+    provider === undefined ? createMockClient() : createHttpClient(provider);
   const golden = await readGoldenSet(config.goldenPath);
 
   if (args.command === "calibrate") {

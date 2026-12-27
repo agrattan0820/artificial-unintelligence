@@ -44,11 +44,22 @@ Provider selection, first match wins:
 | `OPENAI_API_KEY`     | OpenAI-compatible (`OPENAI_BASE_URL` optional)     |
 | `ANTHROPIC_API_KEY`  | Anthropic Messages API                             |
 
+Live defaults depend on the selected provider:
+
+| Provider  | Generate / simulate   | Default judge panel                                                    |
+| --------- | --------------------- | ---------------------------------------------------------------------- |
+| OpenAI    | `gpt-4.1-mini`        | `gpt-4.1-mini`, `gpt-4.1`, `gpt-4o`                                    |
+| Gateway   | `openai/gpt-4.1-mini` | `openai/gpt-4.1-mini`, `openai/gpt-4.1`, `anthropic/claude-sonnet-4.6` |
+| xAI       | `grok-3-mini`         | `grok-3-mini`, `grok-3`, `grok-4`                                      |
+| Anthropic | `claude-sonnet-4-6`   | `claude-sonnet-4-6`, `claude-opus-4-6`, `claude-haiku-4-5`             |
+
+Anthropic requests omit `temperature`, because current Claude models reject non-default sampling parameters.
+
 Optional model overrides:
 
 - `PROMPT_EVALS_GENERATE_MODEL`
 - `PROMPT_EVALS_SIMULATE_MODEL`
-- `PROMPT_EVALS_JUDGE_MODELS` — comma-separated panel of 2–3 models
+- `PROMPT_EVALS_JUDGE_MODELS` — comma-separated panel of 2–3 unique models
 - `PROMPT_EVALS_EMBEDDING_MODEL` — if set, Layer 1 dedup uses embeddings and still falls back to trigram Jaccard + normalized edit similarity
 
 Calls use `fetch` only. No provider SDKs.

@@ -132,18 +132,20 @@ export function checkSingleBeat(text: string): GateFinding {
   return finding("single-beat", true, "Single readable beat");
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function celebrityLikenessHit(text: string): string | undefined {
-  const lower = text.toLowerCase();
+  const hasCue = LIKENESS_CUES.some((cue) => cue.test(text));
+  if (!hasCue) {
+    return undefined;
+  }
   for (const name of CELEBRITY_NAMES) {
-    if (!lower.includes(name)) {
-      continue;
+    const pattern = new RegExp(`\\b${escapeRegExp(name)}\\b`, "i");
+    if (pattern.test(text)) {
+      return name;
     }
-    for (const cue of LIKENESS_CUES) {
-      if (cue.test(text)) {
-        return name;
-      }
-    }
-    return name;
   }
   return undefined;
 }

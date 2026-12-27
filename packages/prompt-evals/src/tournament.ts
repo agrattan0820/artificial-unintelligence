@@ -71,6 +71,29 @@ export function pairSwiss(
   return pairs;
 }
 
+export function unpairedId(
+  ids: readonly string[],
+  pairs: readonly (readonly [string, string])[],
+): string | undefined {
+  const paired = new Set(pairs.flatMap(([left, right]) => [left, right]));
+  return ids.find((id) => !paired.has(id));
+}
+
+export function applyBye(ratings: Map<string, Rating>, id: string): void {
+  const current = ratings.get(id);
+  if (current === undefined) {
+    throw new Error("Missing rating for bye recipient");
+  }
+  ratings.set(id, {
+    id,
+    elo: updateElo(current.elo, DEFAULT_ELO, 1),
+    wins: current.wins + 1,
+    losses: current.losses,
+    ties: current.ties,
+    games: current.games + 1,
+  });
+}
+
 export function shouldSwapOrder(
   leftId: string,
   rightId: string,

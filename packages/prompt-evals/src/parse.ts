@@ -17,6 +17,49 @@ export function parseJson(text: string): unknown {
   return JSON.parse(text) as unknown;
 }
 
+function sliceBalancedJson(payload: string, start: number): string {
+  const stack: string[] = [];
+  let inString = false;
+  let escaped = false;
+
+  for (let index = start; index < payload.length; index += 1) {
+    const char = payload[index];
+    if (char === undefined) {
+      break;
+    }
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (char === "\\") {
+        escaped = true;
+      } else if (char === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
+    if (char === "{" || char === "[") {
+      stack.push(char);
+      continue;
+    }
+    if (char === "}" || char === "]") {
+      const open = stack.pop();
+      const expected = char === "}" ? "{" : "[";
+      if (open !== expected) {
+        throw new Error("Model response contained mismatched JSON delimiters");
+      }
+      if (stack.length === 0) {
+        return payload.slice(start, index + 1);
+      }
+    }
+  }
+
+  throw new Error("Model response contained unterminated JSON");
+}
+
 export function extractJsonValue(text: string): unknown {
   const trimmed = text.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -25,7 +68,7 @@ export function extractJsonValue(text: string): unknown {
   if (start === -1) {
     throw new Error("Model response did not contain JSON");
   }
-  return parseJson(payload.slice(start));
+  return parseJson(sliceBalancedJson(payload, start));
 }
 
 export function parseNonEmptyString(value: unknown, field: string): string {

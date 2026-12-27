@@ -12,6 +12,7 @@ import {
 } from "./llm.js";
 import type { ModelClient } from "./model.js";
 import {
+  applyBye,
   applyMatch,
   bradleyTerryScores,
   initialRatings,
@@ -22,6 +23,7 @@ import {
   rankRatings,
   resolvePositionSwap,
   shouldSwapOrder,
+  unpairedId,
 } from "./tournament.js";
 import type {
   CalibrationLabelFile,
@@ -86,15 +88,34 @@ async function simulateAll(
   return answers;
 }
 
+function flipSide(side: PairwiseJudgment["criteria"]["laugh-factor"]) {
+  if (side === "left") {
+    return "right";
+  }
+  if (side === "right") {
+    return "left";
+  }
+  return "tie";
+}
+
 function canonicalizeJudgment(
   judgment: PairwiseJudgment,
   leftId: string,
   rightId: string,
 ): PairwiseJudgment {
+  const reversed = judgment.leftId === rightId && judgment.rightId === leftId;
   return {
     ...judgment,
     leftId,
     rightId,
+    criteria: reversed
+      ? {
+          "visual-distinction": flipSide(
+            judgment.criteria["visual-distinction"],
+          ),
+          "laugh-factor": flipSide(judgment.criteria["laugh-factor"]),
+        }
+      : judgment.criteria,
   };
 }
 
@@ -197,6 +218,10 @@ export async function runTournament(
       matches.push(match);
       played.add(pairKey(leftId, rightId));
       applyMatch(ratings, leftId, rightId, match.winnerId);
+    }
+    const byeId = unpairedId(ids, pairs);
+    if (byeId !== undefined) {
+      applyBye(ratings, byeId);
     }
   }
 
@@ -361,6 +386,7 @@ export async function runCalibration(
       count: config.playerAnswerCount,
     });
     const perModel: Record<string, "keep" | "cut"> = {};
+    const votes: Array<"keep" | "cut"> = [];
     const rationales: string[] = [];
     for (const model of config.judgeModels) {
       const verdict = await judgeKeepCut(client, {
@@ -369,14 +395,12 @@ export async function runCalibration(
         answers,
         anchors,
       });
+      votes.push(verdict.label);
       perModel[model] = verdict.label;
       rationales.push(`${model}: ${verdict.rationale}`);
     }
-    const keepVotes = Object.values(perModel).filter(
-      (label) => label === "keep",
-    ).length;
-    const predicted =
-      keepVotes > config.judgeModels.length / 2 ? "keep" : "cut";
+    const keepVotes = votes.filter((label) => label === "keep").length;
+    const predicted = keepVotes > votes.length / 2 ? "keep" : "cut";
     predictions.push({
       item,
       predicted,

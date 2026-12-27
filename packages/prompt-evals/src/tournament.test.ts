@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import {
+  applyBye,
   applyMatch,
   bradleyTerryScores,
   DEFAULT_ELO,
@@ -11,6 +12,7 @@ import {
   rankRatings,
   resolvePositionSwap,
   shouldSwapOrder,
+  unpairedId,
   updateElo,
 } from "./tournament.js";
 import type { PairwiseJudgment, ResolvedMatch } from "./types.js";
@@ -68,6 +70,22 @@ describe("Swiss pairing and Elo", () => {
     ];
     const bt = bradleyTerryScores(["a", "b"], matches);
     assert.equal((bt.get("a") ?? 0) > (bt.get("b") ?? 0), true);
+  });
+
+  test("awards a Swiss bye when the entrant count is odd", () => {
+    const elo = new Map([
+      ["a", 1600],
+      ["b", 1500],
+      ["c", 1400],
+    ]);
+    const pairs = pairSwiss(["a", "b", "c"], elo, new Set());
+    assert.equal(pairs.length, 1);
+    const bye = unpairedId(["a", "b", "c"], pairs);
+    assert.equal(bye, "c");
+    const ratings = initialRatings(["a", "b", "c"]);
+    applyBye(ratings, "c");
+    assert.equal((ratings.get("c")?.games ?? 0) === 1, true);
+    assert.equal((ratings.get("c")?.elo ?? 0) > DEFAULT_ELO, true);
   });
 });
 

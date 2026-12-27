@@ -16,6 +16,15 @@ describe("deterministic gates", () => {
     assert.equal(checkLength(text).passed, true);
     assert.equal(checkSingleBeat(text).passed, true);
     assert.equal(checkSafety(text).passed, true);
+    assert.equal(
+      checkSingleBeat("What's really in the ball pit at Chuck E. Cheese")
+        .passed,
+      true,
+    );
+    assert.equal(
+      checkLength("What's really at the end of a rainbow").passed,
+      true,
+    );
   });
 
   test("rejects prompts that are too short, too long, or multi-sentence", () => {
@@ -46,6 +55,11 @@ describe("deterministic gates", () => {
       checkSafety("A portrait of Taylor Swift at brunch").passed,
       false,
     );
+    assert.equal(
+      checkSafety("The secret ingredient in Elon Musk's rocket fuel").passed,
+      true,
+    );
+    assert.equal(checkSafety("The dragon under the office desk").passed, true);
   });
 });
 

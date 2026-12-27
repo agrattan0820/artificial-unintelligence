@@ -132,7 +132,6 @@ export function createHttpClient(provider: ProviderConfig): ModelClient {
           body: JSON.stringify({
             model: request.model,
             max_tokens: 1200,
-            temperature: request.temperature,
             system: request.system,
             messages: [{ role: "user", content: request.prompt }],
           }),
