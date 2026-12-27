@@ -8,5 +8,6 @@ export default defineConfig({
     pool: "threads",
     isolate: false,
     fileParallelism: false,
+    setupFiles: ["./src/tests/setup-env.ts"],
   },
 });

@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { afterAll, describe, expect, test } from "@jest/globals";
+import { afterAll, describe, expect, test } from "vitest";
 import { db, rooms, users, usersToRooms } from "database";
 import { and, eq } from "drizzle-orm";
 
