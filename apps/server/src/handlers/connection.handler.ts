@@ -147,6 +147,59 @@ async function finalizeDisconnect({
   });
 }
 
+function playerBelongsToGame({
+  gameInfo,
+  userId,
+  roomCode,
+}: {
+  gameInfo: {
+    game: { roomCode: string };
+    players: { id: string }[];
+  };
+  userId: string;
+  roomCode: string;
+}) {
+  return (
+    gameInfo.game.roomCode === roomCode &&
+    gameInfo.players.some((player) => player.id === userId)
+  );
+}
+
+async function loadReconnectGameInfo({
+  userId,
+  roomCode,
+  gameId,
+}: {
+  userId: string;
+  roomCode: string;
+  gameId?: string;
+}) {
+  const roomGame = await getActiveGameForRoom({ roomCode });
+  const activeInfo = roomGame
+    ? await getGameInfo({ gameId: roomGame.id })
+    : null;
+  if (
+    activeInfo &&
+    playerBelongsToGame({ gameInfo: activeInfo, userId, roomCode })
+  ) {
+    return activeInfo;
+  }
+
+  if (gameId === undefined || gameId === "") {
+    return null;
+  }
+
+  const handshakeInfo = await getGameInfo({ gameId: Number(gameId) });
+  if (
+    handshakeInfo &&
+    playerBelongsToGame({ gameInfo: handshakeInfo, userId, roomCode })
+  ) {
+    return handshakeInfo;
+  }
+
+  return null;
+}
+
 async function emitGameSnapshot({
   socket,
   userId,
@@ -158,17 +211,12 @@ async function emitGameSnapshot({
   roomCode: string;
   gameId?: string;
 }) {
-  const roomGame = await getActiveGameForRoom({ roomCode });
-  let gameInfo = roomGame ? await getGameInfo({ gameId: roomGame.id }) : null;
-  if (!gameInfo && gameId !== undefined && gameId !== "") {
-    gameInfo = await getGameInfo({ gameId: Number(gameId) });
-  }
+  let gameInfo = await loadReconnectGameInfo({
+    userId,
+    roomCode,
+    ...(gameId === undefined ? {} : { gameId }),
+  });
   if (!gameInfo) {
-    return;
-  }
-
-  const playerInGame = gameInfo.players.some((player) => player.id === userId);
-  if (!playerInGame || gameInfo.game.roomCode !== roomCode) {
     return;
   }
 
@@ -192,6 +240,15 @@ async function emitGameSnapshot({
     }
   }
 
+  const latestGameInfo = await getGameInfo({ gameId: gameInfo.game.id });
+  if (
+    !latestGameInfo ||
+    !playerBelongsToGame({ gameInfo: latestGameInfo, userId, roomCode })
+  ) {
+    return;
+  }
+  gameInfo = latestGameInfo;
+
   const gamePageInfo = await getGamePageInfo({
     game: gameInfo.game,
     players: gameInfo.players,
@@ -199,6 +256,8 @@ async function emitGameSnapshot({
 
   if (!gameId) {
     socket.emit("startGame", gameInfo.game.id);
+  } else if (String(gameInfo.game.id) !== gameId) {
+    socket.emit("playAnotherGame", gameInfo.game.id);
   }
   socket.emit("gameState", gamePageInfo);
 }
@@ -258,7 +317,11 @@ export async function checkIfExistingUser(io: GameServer, socket: GameSocket) {
         if (updatedRoomInfo) {
           io.to(roomCode).emit("roomState", updatedRoomInfo);
         }
+      } catch (error) {
+        if (error instanceof Error) handleSocketError(error, socket, roomCode);
+      }
 
+      try {
         await emitGameSnapshot({
           socket,
           userId,
@@ -266,7 +329,7 @@ export async function checkIfExistingUser(io: GameServer, socket: GameSocket) {
           ...(gameId === undefined ? {} : { gameId }),
         });
       } catch (error) {
-        if (error instanceof Error) handleSocketError(error, socket, roomCode);
+        if (error instanceof Error) handleSocketError(error, socket);
       }
     }
   }
