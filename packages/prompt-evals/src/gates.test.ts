@@ -22,6 +22,14 @@ describe("deterministic gates", () => {
       true,
     );
     assert.equal(
+      checkSingleBeat("Meet Mr. Whiskers in the break room").passed,
+      true,
+    );
+    assert.equal(
+      checkSingleBeat("The U.S. mascot nobody asked for").passed,
+      true,
+    );
+    assert.equal(
       checkLength("What's really at the end of a rainbow").passed,
       true,
     );
@@ -38,6 +46,26 @@ describe("deterministic gates", () => {
     assert.equal(
       checkSingleBeat("The office party was awkward. Then the CEO arrived.")
         .passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("The mascot is a. Then everyone panics.").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("Plan A. Then the lights went out.").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("The answer is B. Players start voting.").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("Grade A. Students panic in the hallway.").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("They fled the U.S. Then the sequel started.").passed,
       false,
     );
   });
