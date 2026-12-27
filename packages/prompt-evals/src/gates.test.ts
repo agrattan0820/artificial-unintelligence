@@ -42,6 +42,19 @@ describe("deterministic gates", () => {
       true,
     );
     assert.equal(
+      checkSingleBeat("Mr. and Mrs. Nobody at the reunion").passed,
+      true,
+    );
+    assert.equal(
+      checkSingleBeat("The U.S. and Canada mascot nobody asked").passed,
+      true,
+    );
+    assert.equal(
+      checkSingleBeat("Batman vs. The Joker at brunch").passed,
+      true,
+    );
+    assert.equal(checkSingleBeat("The secret life of Dr. Who").passed, true);
+    assert.equal(
       checkLength("What's really at the end of a rainbow").passed,
       true,
     );
@@ -87,6 +100,18 @@ describe("deterministic gates", () => {
     );
     assert.equal(
       checkSingleBeat("The mascot died. 3 players started voting").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("They fled the U.S. Players started voting").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("They fled the U.S. It's haunted").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("The U.S. The players voted after midnight").passed,
       false,
     );
   });
