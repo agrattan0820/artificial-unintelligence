@@ -60,6 +60,14 @@ function parsePersistedGameState(
   return parsed as unknown as SnapshotFrom<typeof gameMachine>;
 }
 
+function isPersistedFaceOff(state: string): boolean {
+  try {
+    return parsePersistedGameState(state)?.value === "faceOff";
+  } catch {
+    return false;
+  }
+}
+
 function GameSession({ gameInfo, session }: GameProps) {
   // Socket for real-time communication
   const socket = useContext(SocketContext);
@@ -265,22 +273,52 @@ export default function Game({ gameInfo, session }: GameProps) {
   useEffect(() => {
     const handleGameState = (payload: unknown) => {
       try {
-        setLiveGameInfo(parseGameInfo(payload));
+        const nextGameInfo = parseGameInfo(payload);
+        setLiveGameInfo((current) => {
+          if (
+            current.faceOffComplete &&
+            !nextGameInfo.faceOffComplete &&
+            current.game.id === nextGameInfo.game.id &&
+            current.game.state === nextGameInfo.game.state
+          ) {
+            return { ...nextGameInfo, faceOffComplete: true };
+          }
+
+          return nextGameInfo;
+        });
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    };
+
+    const handleServerEvent = (payload: unknown) => {
+      try {
+        if (parseServerEvent(payload).type !== "NEXT") {
+          return;
+        }
+
+        setLiveGameInfo((current) =>
+          current.faceOffComplete || !isPersistedFaceOff(current.game.state)
+            ? current
+            : { ...current, faceOffComplete: true },
+        );
       } catch (error) {
         Sentry.captureException(error);
       }
     };
 
     socket.on("gameState", handleGameState);
+    socket.on("serverEvent", handleServerEvent);
 
     return () => {
       socket.off("gameState", handleGameState);
+      socket.off("serverEvent", handleServerEvent);
     };
   }, [socket]);
 
   return (
     <GameSession
-      key={`${String(liveGameInfo.game.id)}:${liveGameInfo.game.state}:${String(liveGameInfo.game.round)}:${liveGameInfo.submittedPlayers.join(",")}:${String(liveGameInfo.votedPlayers.length)}:${String(liveGameInfo.faceOffComplete)}`}
+      key={`${String(liveGameInfo.game.id)}:${liveGameInfo.game.state}:${String(liveGameInfo.game.round)}:${liveGameInfo.submittedPlayers.join(",")}:${String(liveGameInfo.votedPlayers.length)}`}
       gameInfo={liveGameInfo}
       session={session}
     />
