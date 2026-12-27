@@ -6,8 +6,6 @@ import type { GameRoundGeneration, QuestionGenerations } from "../types";
 import { isReplicateImageOutput } from "../helpers/generations";
 import { requireFirst } from "../utils";
 
-export { filterFaceOffGenerationsByQuestionId } from "../helpers/generations";
-
 export async function getGameRoundGenerations({
   gameId,
   round,
@@ -50,11 +48,13 @@ export async function getGameRoundGenerations({
 export async function getFaceOffGenerations({
   gameId,
   round,
+  executor = db,
 }: {
   gameId: number;
   round: number;
+  executor?: Pick<typeof db, "select">;
 }): Promise<GameRoundGeneration[]> {
-  const gameRoundGenerations = await db
+  const gameRoundGenerations = await executor
     .select({
       generation: generations,
       question: {

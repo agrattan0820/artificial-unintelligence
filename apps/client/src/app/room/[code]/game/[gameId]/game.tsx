@@ -10,6 +10,7 @@ import type { GameInfo, UserVote } from "@ai/utils/queries";
 import { getFaceOffs, getLeaderboardById } from "@ai/utils/queries";
 import {
   parseGameId,
+  parseGameInfo,
   parseRoomInfo,
   parseServerEvent,
   parseSubmittedPlayers,
@@ -18,6 +19,7 @@ import {
 import {
   CurrentGameComponent,
   gameMachine,
+  isGameStateValue,
 } from "@ai/components/game/game-machine";
 import { SocketContext } from "@ai/utils/socket-provider";
 import { cn } from "@ai/utils/cn";
@@ -59,6 +61,20 @@ function parsePersistedGameState(
   return parsed as unknown as SnapshotFrom<typeof gameMachine>;
 }
 
+function readSnapshotContext(snapshot: SnapshotFrom<typeof gameMachine>): {
+  round: number;
+  questionIdx: number;
+} {
+  const round =
+    typeof snapshot.context.round === "number" ? snapshot.context.round : 1;
+  const questionIdx =
+    typeof snapshot.context.questionIdx === "number"
+      ? snapshot.context.questionIdx
+      : 0;
+
+  return { round, questionIdx };
+}
+
 // ! ----------> COMPONENTS <----------
 
 export default function Game({ gameInfo, session }: GameProps) {
@@ -71,15 +87,11 @@ export default function Game({ gameInfo, session }: GameProps) {
   // Wait until the client mounts to avoid hydration errors
   const isMounted = useIsMounted();
 
-  // Id of the user who is the current host of the game
+  const [liveGameInfo, setLiveGameInfo] = useState(gameInfo);
   const [hostId, setHostId] = useState<string | null>(gameInfo.hostId);
-
-  // Store players who have submitted their prompts for a round
   const [submittedPlayerIds, setSubmittedPlayerIds] = useState<Set<string>>(
     new Set(gameInfo.submittedPlayers),
   );
-
-  // Store players who have submitted votes for the current question
   const [votedPlayers, setVotedPlayers] = useState<UserVote[]>(
     gameInfo.votedPlayers,
   );
@@ -95,51 +107,22 @@ export default function Game({ gameInfo, session }: GameProps) {
     },
   });
 
-  const handleRoomState = (payload: unknown) => {
-    try {
-      setHostId(parseRoomInfo(payload).hostId);
-    } catch (error) {
-      Sentry.captureException(error);
-    }
-  };
-
   // Send updated state to server
   const handleStateChange = useCallback(() => {
     // Don't send state change to backend if it is a `promptSubmitted` state
     if (!state.matches("promptSubmitted")) {
       socket.emit("clientEvent", {
         state: JSON.stringify(actor.getPersistedSnapshot()),
-        gameId: gameInfo.game.id,
+        gameId: liveGameInfo.game.id,
         round: state.context.round,
         ...(state.matches("leaderboard")
           ? { completedAt: new Date().toISOString() }
           : {}),
       });
     }
-  }, [actor, gameInfo.game.id, socket, state]);
+  }, [actor, liveGameInfo.game.id, socket, state]);
 
-  // Receive state changes from server
-  const handleServerEvent = useCallback(
-    (event: unknown) => {
-      try {
-        send(parseServerEvent(event));
-      } catch (error) {
-        Sentry.captureException(error);
-      }
-    },
-    [send],
-  );
-
-  // Update which players have submitted their generations
-  const handleOnSubmittedPlayers = (players: unknown) => {
-    try {
-      setSubmittedPlayerIds(new Set(parseSubmittedPlayers(players)));
-    } catch (error) {
-      Sentry.captureException(error);
-    }
-  };
-
-  const gameId = gameInfo.game.id;
+  const gameId = liveGameInfo.game.id;
   const round = state.context.round;
   const { data: faceOffs, isLoading: faceOffsLoading } = useQuery({
     queryKey: ["faceOffs", "gameId", gameId, "round", round],
@@ -164,15 +147,6 @@ export default function Game({ gameInfo, session }: GameProps) {
       ? faceOffs[state.context.questionIdx]
       : undefined;
 
-  // Update which players have voted for the current face off
-  const handleVotedPlayers = (votes: unknown) => {
-    try {
-      setVotedPlayers(parseUserVoteList(votes));
-    } catch (error) {
-      Sentry.captureException(error);
-    }
-  };
-
   // Handle "play another game" request from server
   const handlePlayAnotherGame = useCallback(
     (gameIdValue: unknown) => {
@@ -180,13 +154,13 @@ export default function Game({ gameInfo, session }: GameProps) {
         const nextGameId = parseGameId(gameIdValue);
         send({ type: "NEXT" });
         router.push(
-          `/room/${gameInfo.game.roomCode}/game/${String(nextGameId)}`,
+          `/room/${liveGameInfo.game.roomCode}/game/${String(nextGameId)}`,
         );
       } catch (error) {
         Sentry.captureException(error);
       }
     },
-    [gameInfo.game.roomCode, router, send],
+    [liveGameInfo.game.roomCode, router, send],
   );
 
   // Send new state to server
@@ -194,22 +168,105 @@ export default function Game({ gameInfo, session }: GameProps) {
     handleStateChange();
   }, [handleStateChange, state]);
 
-  // Socket.io Effects
+  // Socket.io subscription: the one external event source for this screen
   useEffect(() => {
+    const handleRoomState = (payload: unknown) => {
+      try {
+        setHostId(parseRoomInfo(payload).hostId);
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    };
+
+    const handleServerEvent = (event: unknown) => {
+      try {
+        send(parseServerEvent(event));
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    };
+
+    const handleSubmittedPlayers = (players: unknown) => {
+      try {
+        setSubmittedPlayerIds(new Set(parseSubmittedPlayers(players)));
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    };
+
+    const handleVotedPlayers = (votes: unknown) => {
+      try {
+        setVotedPlayers(parseUserVoteList(votes));
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    };
+
+    const handleGameState = (payload: unknown) => {
+      try {
+        const nextGameInfo = parseGameInfo(payload);
+        setLiveGameInfo(nextGameInfo);
+        setHostId(nextGameInfo.hostId);
+        setSubmittedPlayerIds(new Set(nextGameInfo.submittedPlayers));
+        setVotedPlayers(nextGameInfo.votedPlayers);
+
+        const persisted = parsePersistedGameState(nextGameInfo.game.state);
+        const current = actor.getSnapshot();
+
+        if (!persisted) {
+          if (nextGameInfo.faceOffComplete && current.matches("faceOff")) {
+            send({ type: "NEXT" });
+          }
+          return;
+        }
+
+        if (!isGameStateValue(persisted.value)) {
+          return;
+        }
+
+        const targetValue =
+          nextGameInfo.faceOffComplete && persisted.value === "faceOff"
+            ? "faceOffResults"
+            : persisted.value;
+        const { round: persistedRound, questionIdx } =
+          readSnapshotContext(persisted);
+        const alreadySynced =
+          current.value === targetValue &&
+          current.context.round === persistedRound &&
+          current.context.questionIdx === questionIdx;
+
+        if (alreadySynced) {
+          return;
+        }
+
+        send({
+          type: "SYNC",
+          value: targetValue,
+          round: persistedRound,
+          questionIdx,
+          playerCount: nextGameInfo.players.length,
+        });
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    };
+
     socket.on("roomState", handleRoomState);
     socket.on("serverEvent", handleServerEvent);
-    socket.on("submittedPlayers", handleOnSubmittedPlayers);
+    socket.on("submittedPlayers", handleSubmittedPlayers);
     socket.on("votedPlayers", handleVotedPlayers);
     socket.on("playAnotherGame", handlePlayAnotherGame);
+    socket.on("gameState", handleGameState);
 
     return () => {
       socket.off("roomState", handleRoomState);
       socket.off("serverEvent", handleServerEvent);
-      socket.off("submittedPlayers", handleOnSubmittedPlayers);
+      socket.off("submittedPlayers", handleSubmittedPlayers);
       socket.off("votedPlayers", handleVotedPlayers);
       socket.off("playAnotherGame", handlePlayAnotherGame);
+      socket.off("gameState", handleGameState);
     };
-  }, [handlePlayAnotherGame, handleServerEvent, socket]);
+  }, [actor, handlePlayAnotherGame, send, socket]);
 
   return (
     <main
@@ -220,7 +277,7 @@ export default function Game({ gameInfo, session }: GameProps) {
     >
       <section className="container mx-auto px-4 py-24 md:py-16">
         <div className="absolute top-4 right-4 z-50 mt-4 md:top-8 md:right-8">
-          <Menu session={session} roomCode={gameInfo.game.roomCode} />
+          <Menu session={session} roomCode={liveGameInfo.game.roomCode} />
         </div>
         {isMounted ? (
           <CurrentGameComponent
@@ -229,7 +286,7 @@ export default function Game({ gameInfo, session }: GameProps) {
                 ? state.value
                 : JSON.stringify(state.value)
             }
-            gameInfo={gameInfo}
+            gameInfo={liveGameInfo}
             state={state}
             send={send}
             hostId={hostId}

@@ -3,13 +3,17 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import {
   db,
   games,
+  generations,
+  questions,
+  questionsToGames,
   rooms,
   sessions,
   users as usersTable,
   usersToGames,
   usersToRooms,
+  votes,
 } from "database";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { io as ioClient, type Socket as ClientSocket } from "socket.io-client";
 import type { Server } from "socket.io";
 
@@ -279,7 +283,7 @@ describeIntegration("socket.io integration", () => {
       .onConflictDoNothing();
   });
 
-  test("resyncs the room snapshot after reconnect", async () => {
+  test("resyncs room and game snapshots after reconnect", async () => {
     const currentApp = requireApp();
     const { guestId, guestSession } = requireUsers();
     const client = connectPlayer({
@@ -290,7 +294,14 @@ describeIntegration("socket.io integration", () => {
       gameId: String(gameId),
     });
     clients.push(client);
-    await waitForEvent(client, "roomState");
+
+    const initialGameState = waitForEvent<{ game: { id: number } }>(
+      client,
+      "gameState",
+    );
+    await expect(initialGameState).resolves.toMatchObject({
+      game: { id: gameId },
+    });
 
     client.disconnect();
 
@@ -303,15 +314,25 @@ describeIntegration("socket.io integration", () => {
     });
     clients.push(reconnected);
 
-    const roomState = await waitForEvent<{
-      code: string;
-      players: { id: string }[];
-    }>(reconnected, "roomState");
+    const [roomState, gameState] = await Promise.all([
+      waitForEvent<{ code: string; players: { id: string }[] }>(
+        reconnected,
+        "roomState",
+      ),
+      waitForEvent<{
+        game: { id: number; state: string };
+        faceOffComplete: boolean;
+        votedPlayers: unknown[];
+      }>(reconnected, "gameState"),
+    ]);
 
     expect(roomState.code).toBe(roomCode);
     expect(roomState.players.some((player) => player.id === guestId)).toBe(
       true,
     );
+    expect(gameState.game.id).toBe(gameId);
+    expect(gameState.faceOffComplete).toBe(false);
+    expect(gameState.votedPlayers).toEqual([]);
   });
 
   test("keeps a player in the room when they reconnect within the grace period", async () => {
@@ -571,5 +592,194 @@ describeIntegration("socket.io integration", () => {
       .insert(usersToRooms)
       .values({ userId: guestId, roomCode })
       .onConflictDoNothing();
+  });
+
+  test("rejects votes whose payload user does not match the handshake", async () => {
+    const currentApp = requireApp();
+    const { hostId, guestId, hostSession } = requireUsers();
+    const client = connectPlayer({
+      url: currentApp.url,
+      userId: hostId,
+      sessionToken: hostSession,
+      roomCode,
+      gameId: String(gameId),
+    });
+    clients.push(client);
+    await waitForEvent(client, "roomState");
+
+    const errorEvent = waitForEvent<string>(client, "error");
+    client.emit("voteSubmitted", {
+      gameId,
+      questionId: 1,
+      generationId: 1,
+      userId: guestId,
+    });
+
+    await expect(errorEvent).resolves.toBe("Unauthorized");
+  });
+
+  test("records a face-off vote and restores it on reconnect", async () => {
+    const currentApp = requireApp();
+    const playerIds = [
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+    ];
+    const sessionTokens = playerIds.map(
+      (playerId) => `session-${playerId}-${crypto.randomUUID()}`,
+    );
+    const voteRoomCode = crypto.randomBytes(4).toString("hex");
+
+    await db.insert(usersTable).values(
+      playerIds.map((id, index) => ({
+        id,
+        nickname: `Voter ${String(index + 1)}`,
+        email: `${id}@example.test`,
+      })),
+    );
+    await db.insert(sessions).values(
+      playerIds.map((userId, index) => ({
+        sessionToken: sessionTokens[index] ?? "",
+        userId,
+        expires: new Date(Date.now() + 60_000),
+      })),
+    );
+    await db.insert(rooms).values({
+      code: voteRoomCode,
+      hostId: playerIds[0],
+    });
+    await db.insert(usersToRooms).values(
+      playerIds.map((userId) => ({
+        userId,
+        roomCode: voteRoomCode,
+      })),
+    );
+    const createdGames = await db
+      .insert(games)
+      .values({
+        roomCode: voteRoomCode,
+        state: JSON.stringify({
+          value: "faceOff",
+          context: { questionIdx: 0, round: 1, playerCount: 3 },
+        }),
+        round: 1,
+      })
+      .returning();
+    const voteGame = createdGames[0];
+    if (!voteGame) {
+      throw new Error("Failed to create vote integration game");
+    }
+    await db.insert(usersToGames).values(
+      playerIds.map((userId) => ({
+        userId,
+        gameId: voteGame.id,
+      })),
+    );
+    const createdQuestions = await db
+      .insert(questions)
+      .values({ text: "Vote integration prompt" })
+      .returning();
+    const question = createdQuestions[0];
+    if (!question) {
+      throw new Error("Failed to create vote integration question");
+    }
+    await db.insert(questionsToGames).values({
+      questionId: question.id,
+      gameId: voteGame.id,
+      round: 1,
+      player1: playerIds[0] ?? "",
+      player2: playerIds[1] ?? "",
+    });
+    const createdGenerations = await db
+      .insert(generations)
+      .values([
+        {
+          userId: playerIds[0] ?? "",
+          gameId: voteGame.id,
+          questionId: question.id,
+          text: "one",
+          imageUrl: "https://example.test/1.png",
+          selected: true,
+        },
+        {
+          userId: playerIds[1] ?? "",
+          gameId: voteGame.id,
+          questionId: question.id,
+          text: "two",
+          imageUrl: "https://example.test/2.png",
+          selected: true,
+        },
+      ])
+      .returning();
+    const generation = createdGenerations[0];
+    if (!generation) {
+      throw new Error("Failed to create vote integration generations");
+    }
+
+    const voter = connectPlayer({
+      url: currentApp.url,
+      userId: playerIds[2] ?? "",
+      sessionToken: sessionTokens[2] ?? "",
+      roomCode: voteRoomCode,
+      gameId: String(voteGame.id),
+    });
+    clients.push(voter);
+    await waitForEvent(voter, "gameState");
+
+    const votedPlayers = waitForEvent<{ user: { id: string } }[]>(
+      voter,
+      "votedPlayers",
+    );
+    const faceOffAdvance = waitForEvent<{ type: string }>(voter, "serverEvent");
+    voter.emit("voteSubmitted", {
+      gameId: voteGame.id,
+      questionId: question.id,
+      generationId: generation.id,
+      userId: playerIds[2] ?? "",
+    });
+
+    await expect(votedPlayers).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          user: expect.objectContaining({ id: playerIds[2] }),
+        }),
+      ]),
+    );
+    await expect(faceOffAdvance).resolves.toMatchObject({ type: "NEXT" });
+
+    voter.disconnect();
+    const reconnected = connectPlayer({
+      url: currentApp.url,
+      userId: playerIds[2] ?? "",
+      sessionToken: sessionTokens[2] ?? "",
+      roomCode: voteRoomCode,
+      gameId: String(voteGame.id),
+    });
+    clients.push(reconnected);
+
+    const restored = await waitForEvent<{
+      faceOffComplete: boolean;
+      votedPlayers: { user: { id: string } }[];
+    }>(reconnected, "gameState");
+    expect(restored.faceOffComplete).toBe(true);
+    expect(
+      restored.votedPlayers.some((entry) => entry.user.id === playerIds[2]),
+    ).toBe(true);
+
+    const generationIds = createdGenerations.map((row) => row.id);
+    await db.delete(votes).where(inArray(votes.generationId, generationIds));
+    await db.delete(generations).where(eq(generations.gameId, voteGame.id));
+    await db
+      .delete(questionsToGames)
+      .where(eq(questionsToGames.gameId, voteGame.id));
+    await db.delete(questions).where(eq(questions.id, question.id));
+    await db.delete(usersToGames).where(eq(usersToGames.gameId, voteGame.id));
+    await db.delete(games).where(eq(games.id, voteGame.id));
+    await db
+      .delete(usersToRooms)
+      .where(eq(usersToRooms.roomCode, voteRoomCode));
+    await db.delete(rooms).where(eq(rooms.code, voteRoomCode));
+    await db.delete(sessions).where(inArray(sessions.userId, playerIds));
+    await db.delete(usersTable).where(inArray(usersTable.id, playerIds));
   });
 });

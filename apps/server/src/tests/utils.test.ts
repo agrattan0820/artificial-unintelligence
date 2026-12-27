@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { getRandomInt, shuffleArray } from "../helpers/random";
-import { getJoinedRoomCodes, getSocketHandshakeAuth } from "../utils";
+import {
+  getJoinedRoomCodes,
+  getPersistedFaceOffProgress,
+  getSocketHandshakeAuth,
+} from "../utils";
 
 describe("randomInt", () => {
   test("expects random integer to be greater than or equal to 0 and less than 100", () => {
@@ -83,5 +87,29 @@ describe("getJoinedRoomCodes", () => {
         rooms: ["socket-1", "abcd1234", ""],
       }),
     ).toEqual(["abcd1234"]);
+  });
+});
+
+describe("getPersistedFaceOffProgress", () => {
+  test("reads the current face-off question from a persisted snapshot", () => {
+    expect(
+      getPersistedFaceOffProgress(
+        JSON.stringify({
+          value: "faceOff",
+          context: { questionIdx: 2 },
+        }),
+      ),
+    ).toEqual({ inFaceOff: true, questionIdx: 2 });
+  });
+
+  test("does not treat later game states as an active face-off", () => {
+    expect(
+      getPersistedFaceOffProgress(
+        JSON.stringify({
+          value: "leaderboard",
+          context: { questionIdx: 2 },
+        }),
+      ),
+    ).toEqual({ inFaceOff: false, questionIdx: 2 });
   });
 });

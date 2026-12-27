@@ -318,6 +318,10 @@ export function parseGameInfo(value: unknown): GameInfo {
       "gameInfo.votedPlayers",
       parseUserVote,
     ),
+    faceOffComplete: parseBoolean(
+      value.faceOffComplete,
+      "gameInfo.faceOffComplete",
+    ),
   };
 }
 

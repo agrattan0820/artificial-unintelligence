@@ -6,7 +6,13 @@ import {
   updateRoomHost,
 } from "../services/room.service";
 import {
+  getActiveGameForRoom,
+  getGameInfo,
+  getGamePageInfo,
+} from "../services/game.service";
+import {
   getJoinedRoomCodes,
+  getPersistedFaceOffProgress,
   getSocketHandshakeAuth,
   handleSocketError,
 } from "../utils";
@@ -23,6 +29,7 @@ import {
   releaseRoomMembership,
   resolveActiveGameId,
 } from "../helpers/room-membership";
+import { scoreCompletedFaceOff } from "../services/vote.service";
 
 type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -140,6 +147,68 @@ async function finalizeDisconnect({
   });
 }
 
+async function emitGameSnapshot({
+  socket,
+  userId,
+  roomCode,
+  gameId,
+}: {
+  socket: GameSocket;
+  userId: string;
+  roomCode: string;
+  gameId?: string;
+}) {
+  let gameInfo =
+    gameId !== undefined && gameId !== ""
+      ? await getGameInfo({ gameId: Number(gameId) })
+      : null;
+  if (!gameInfo) {
+    const roomGame = await getActiveGameForRoom({ roomCode });
+    if (!roomGame) {
+      return;
+    }
+    gameInfo = await getGameInfo({ gameId: roomGame.id });
+  }
+  if (!gameInfo) {
+    return;
+  }
+
+  const playerInGame = gameInfo.players.some((player) => player.id === userId);
+  if (!playerInGame || gameInfo.game.roomCode !== roomCode) {
+    return;
+  }
+
+  const progress = getPersistedFaceOffProgress(gameInfo.game.state);
+  if (progress.inFaceOff) {
+    try {
+      await scoreCompletedFaceOff({
+        gameId: gameInfo.game.id,
+        round: gameInfo.game.round,
+        questionIdx: progress.questionIdx,
+        playerCount: gameInfo.players.length,
+        gameState: gameInfo.game.state,
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        console.error(
+          `Failed to resume face-off scoring for game ${String(gameInfo.game.id)}`,
+          error,
+        );
+      }
+    }
+  }
+
+  const gamePageInfo = await getGamePageInfo({
+    game: gameInfo.game,
+    players: gameInfo.players,
+  });
+
+  if (!gameId) {
+    socket.emit("startGame", gameInfo.game.id);
+  }
+  socket.emit("gameState", gamePageInfo);
+}
+
 function scheduleRoomDisconnect({
   io,
   userId,
@@ -178,7 +247,7 @@ export function cancelRoomDisconnect(userId: string, roomCode: string) {
 }
 
 export async function checkIfExistingUser(io: GameServer, socket: GameSocket) {
-  const { roomCode, userId } = getSocketHandshakeAuth(socket);
+  const { roomCode, userId, gameId } = getSocketHandshakeAuth(socket);
 
   if (roomCode) {
     await socket.join(roomCode);
@@ -195,6 +264,13 @@ export async function checkIfExistingUser(io: GameServer, socket: GameSocket) {
         if (updatedRoomInfo) {
           io.to(roomCode).emit("roomState", updatedRoomInfo);
         }
+
+        await emitGameSnapshot({
+          socket,
+          userId,
+          roomCode,
+          ...(gameId === undefined ? {} : { gameId }),
+        });
       } catch (error) {
         if (error instanceof Error) handleSocketError(error, socket, roomCode);
       }

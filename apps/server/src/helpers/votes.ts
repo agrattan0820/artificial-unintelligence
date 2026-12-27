@@ -36,6 +36,35 @@ export function createVoteMap({
  *
  * Source: https://jackboxgames.fandom.com/wiki/Quiplash_(series)
  */
+export function accumulateFaceOffPoints({
+  playerIds,
+  faceOffs,
+}: {
+  playerIds: string[];
+  faceOffs: { voteMap: Record<string, number>; totalVotes: number }[];
+}): Record<string, number> {
+  const points = playerIds.reduce<Record<string, number>>((acc, playerId) => {
+    acc[playerId] = 0;
+    return acc;
+  }, {});
+
+  for (const faceOff of faceOffs) {
+    if (faceOff.totalVotes <= 0) {
+      continue;
+    }
+
+    for (const playerId of playerIds) {
+      points[playerId] = calculateVotePoints({
+        previousPointsValue: points[playerId] ?? 0,
+        userVoteCount: faceOff.voteMap[playerId] ?? 0,
+        totalVotes: faceOff.totalVotes,
+      });
+    }
+  }
+
+  return points;
+}
+
 export function calculateVotePoints({
   previousPointsValue,
   userVoteCount,

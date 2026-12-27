@@ -3,6 +3,7 @@ import { io, type Socket } from "socket.io-client";
 export interface ServerToClientEvents {
   message: (str: unknown) => void;
   roomState: (roomInfo: unknown) => void;
+  gameState: (gameInfo: unknown) => void;
   startGame: (gameId: unknown) => void;
   playAnotherGame: (gameId: unknown) => void;
   serverEvent: (event: unknown) => void;

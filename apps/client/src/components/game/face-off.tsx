@@ -8,18 +8,25 @@ import Button, { SecondaryButton } from "@ai/components/button";
 import type { ImageOption } from "./image-choice";
 import ImageChoice from "./image-choice";
 import Ellipsis from "@ai/components/ellipsis";
-import type { GameInfo, QuestionGenerations } from "@ai/utils/queries";
+import type {
+  GameInfo,
+  QuestionGenerations,
+  UserVote,
+} from "@ai/utils/queries";
+import { hasSubmittedVoteForFaceOff } from "@ai/utils/face-off-vote";
 import { SocketContext } from "@ai/utils/socket-provider";
 
 type FaceOffProps = {
   gameInfo: GameInfo;
   currQuestionGenerations: QuestionGenerations | undefined;
+  votedPlayers: UserVote[];
   session: Session;
 };
 
 const FaceOff = ({
   gameInfo,
   currQuestionGenerations,
+  votedPlayers,
   session,
 }: FaceOffProps) => {
   const socket = useContext(SocketContext);
@@ -27,6 +34,12 @@ const FaceOff = ({
   const [loading, setLoading] = useState(false);
   const [selectedImage, setSelectedImage] = useState<ImageOption>();
   const [voteSubmitted, setVoteSubmitted] = useState(false);
+  const alreadyVoted = hasSubmittedVoteForFaceOff({
+    userId: session.user.id,
+    votedPlayers,
+    currQuestionGenerations,
+  });
+  const voteLocked = voteSubmitted || alreadyVoted;
 
   const currUserInFaceOff =
     session.user.id === currQuestionGenerations?.player1.id ||
@@ -76,10 +89,10 @@ const FaceOff = ({
             }}
             selectedImage={selectedImage}
             setSelectedImage={setSelectedImage}
-            disabled={currUserInFaceOff || voteSubmitted}
+            disabled={currUserInFaceOff || voteLocked}
           />
           <div className="mt-8">
-            {currUserInFaceOff || voteSubmitted ? (
+            {currUserInFaceOff || voteLocked ? (
               <>
                 <div className="fixed right-0 bottom-8 left-0 mx-auto w-full max-w-2xl px-6 md:hidden">
                   <SecondaryButton

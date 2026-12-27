@@ -41,7 +41,40 @@ type MachineContext = {
   playerCount: number;
   questionIdx: number;
 };
-type MachineEvent = { type: "NEXT" } | { type: "SUBMIT" } | { type: "MORE" };
+export const GAME_STATE_VALUES = [
+  "connectingToMainframe",
+  "connectionEstablished",
+  "prompt",
+  "promptSubmitted",
+  "promptDone",
+  "faceOff",
+  "faceOffResults",
+  "nextRound",
+  "winnerLeadUp",
+  "winner",
+  "leaderboard",
+] as const;
+
+export type GameStateValue = (typeof GAME_STATE_VALUES)[number];
+
+export function isGameStateValue(value: unknown): value is GameStateValue {
+  return (
+    typeof value === "string" &&
+    (GAME_STATE_VALUES as readonly string[]).includes(value)
+  );
+}
+
+type MachineEvent =
+  | { type: "NEXT" }
+  | { type: "SUBMIT" }
+  | { type: "MORE" }
+  | {
+      type: "SYNC";
+      value: GameStateValue;
+      round: number;
+      questionIdx: number;
+      playerCount: number;
+    };
 type MachineInput = {
   playerCount: number;
 };
@@ -62,6 +95,65 @@ export const gameMachine = createMachine(
       playerCount: input.playerCount,
       questionIdx: 0,
     }),
+    on: {
+      SYNC: [
+        {
+          guard: ({ event }) => event.value === "connectingToMainframe",
+          target: ".connectingToMainframe",
+          actions: "syncContext",
+        },
+        {
+          guard: ({ event }) => event.value === "connectionEstablished",
+          target: ".connectionEstablished",
+          actions: "syncContext",
+        },
+        {
+          guard: ({ event }) => event.value === "prompt",
+          target: ".prompt",
+          actions: "syncContext",
+        },
+        {
+          guard: ({ event }) => event.value === "promptSubmitted",
+          target: ".promptSubmitted",
+          actions: "syncContext",
+        },
+        {
+          guard: ({ event }) => event.value === "promptDone",
+          target: ".promptDone",
+          actions: "syncContext",
+        },
+        {
+          guard: ({ event }) => event.value === "faceOff",
+          target: ".faceOff",
+          actions: "syncContext",
+        },
+        {
+          guard: ({ event }) => event.value === "faceOffResults",
+          target: ".faceOffResults",
+          actions: "syncContext",
+        },
+        {
+          guard: ({ event }) => event.value === "nextRound",
+          target: ".nextRound",
+          actions: "syncContext",
+        },
+        {
+          guard: ({ event }) => event.value === "winnerLeadUp",
+          target: ".winnerLeadUp",
+          actions: "syncContext",
+        },
+        {
+          guard: ({ event }) => event.value === "winner",
+          target: ".winner",
+          actions: "syncContext",
+        },
+        {
+          guard: ({ event }) => event.value === "leaderboard",
+          target: ".leaderboard",
+          actions: "syncContext",
+        },
+      ],
+    },
     states: {
       connectingToMainframe: {
         after: {
@@ -157,6 +249,17 @@ export const gameMachine = createMachine(
         round: 1,
         questionIdx: 0,
       }),
+      syncContext: assign(({ event }) => {
+        if (event.type !== "SYNC") {
+          return {};
+        }
+
+        return {
+          round: event.round,
+          questionIdx: event.questionIdx,
+          playerCount: event.playerCount,
+        };
+      }),
     },
     guards: {
       completedRounds: ({ context }) => {
@@ -243,6 +346,7 @@ export const CurrentGameComponent = ({
           <FaceOff
             gameInfo={gameInfo}
             currQuestionGenerations={currFaceOffQuestion}
+            votedPlayers={votedPlayers}
             session={session}
           />
         </TransitionWrapper>
