@@ -54,6 +54,17 @@ describe("deterministic gates", () => {
       true,
     );
     assert.equal(checkSingleBeat("The secret life of Dr. Who").passed, true);
+    assert.equal(checkSingleBeat("Chuck E. Cheese is haunted").passed, true);
+    assert.equal(checkSingleBeat("Dr. Who is actually a cat").passed, true);
+    assert.equal(
+      checkSingleBeat("The U.S. President is a Roomba").passed,
+      true,
+    );
+    assert.equal(checkSingleBeat("Batman vs. The Joker is late").passed, true);
+    assert.equal(
+      checkSingleBeat("The secret life of Dr. Who's companion").passed,
+      true,
+    );
     assert.equal(
       checkLength("What's really at the end of a rainbow").passed,
       true,
@@ -103,15 +114,11 @@ describe("deterministic gates", () => {
       false,
     );
     assert.equal(
-      checkSingleBeat("They fled the U.S. Players started voting").passed,
-      false,
-    );
-    assert.equal(
       checkSingleBeat("They fled the U.S. It's haunted").passed,
       false,
     );
     assert.equal(
-      checkSingleBeat("The U.S. The players voted after midnight").passed,
+      checkSingleBeat("They fled the U.S. 3 players started voting").passed,
       false,
     );
   });
