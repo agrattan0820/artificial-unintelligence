@@ -72,8 +72,11 @@ async function restoreReleasedMembership({
   }
 
   if (gameId && cachedGameState) {
-    await redis.set(`GAME_${gameId}`, cachedGameState);
-    await redis.expire(`GAME_${gameId}`, 3600);
+    const currentCache = await redis.get(`GAME_${gameId}`);
+    if (!currentCache) {
+      await redis.set(`GAME_${gameId}`, cachedGameState);
+      await redis.expire(`GAME_${gameId}`, 3600);
+    }
   }
 
   const restoredRoom = await getRoom({ code: roomCode });
@@ -87,19 +90,21 @@ async function finalizeDisconnect({
   userId,
   roomCode,
   gameId,
+  token,
   isCancelled,
 }: {
   io: GameServer;
   userId: string;
   roomCode: string;
   gameId?: string;
+  token?: string;
   isCancelled: () => boolean;
 }) {
   if (
     isCancelled() ||
     (await userStillConnectedToRoom({ io, userId, roomCode }))
   ) {
-    await clearPersistedPendingDisconnect(userId, roomCode);
+    await clearPersistedPendingDisconnect(userId, roomCode, token);
     return;
   }
 
@@ -130,11 +135,11 @@ async function finalizeDisconnect({
       cachedGameState,
       ...(resolvedGameId === undefined ? {} : { gameId: resolvedGameId }),
     });
-    await clearPersistedPendingDisconnect(userId, roomCode);
+    await clearPersistedPendingDisconnect(userId, roomCode, token);
     return;
   }
 
-  await clearPersistedPendingDisconnect(userId, roomCode);
+  await clearPersistedPendingDisconnect(userId, roomCode, token);
 
   if (!roomInfo) {
     return;
@@ -212,6 +217,7 @@ async function scheduleRoomDisconnect({
   gameId,
   graceMs = getDisconnectGraceMs(),
   token = crypto.randomUUID(),
+  issuedAt = Date.now(),
 }: {
   io: GameServer;
   userId: string;
@@ -219,6 +225,7 @@ async function scheduleRoomDisconnect({
   gameId?: string;
   graceMs?: number;
   token?: string;
+  issuedAt?: number;
 }) {
   let persisted = false;
 
@@ -242,7 +249,7 @@ async function scheduleRoomDisconnect({
 
         const roomInfo = await getRoom({ code: roomCode });
         if (!roomInfo) {
-          await clearPersistedPendingDisconnect(userId, roomCode);
+          await clearPersistedPendingDisconnect(userId, roomCode, token);
           return;
         }
 
@@ -251,6 +258,7 @@ async function scheduleRoomDisconnect({
           userId,
           roomCode,
           isCancelled,
+          token,
           ...(gameId === undefined ? {} : { gameId }),
         });
       } catch (error) {
@@ -261,17 +269,18 @@ async function scheduleRoomDisconnect({
     },
   });
 
-  const storedToken = await persistPendingDisconnect({
+  await persistPendingDisconnect({
     userId,
     roomCode,
     graceMs,
     token,
+    issuedAt,
     ...(gameId === undefined ? {} : { gameId }),
   });
-  persisted = storedToken !== undefined;
+  persisted = Boolean(process.env.REDIS_URL);
 
   if (!hasPendingDisconnect(userId, roomCode)) {
-    await clearPersistedPendingDisconnect(userId, roomCode);
+    await clearPersistedPendingDisconnect(userId, roomCode, token);
   }
 }
 
@@ -299,6 +308,7 @@ export async function restorePendingDisconnects(io: GameServer) {
           userId: pending.userId,
           roomCode: pending.roomCode,
           isCancelled: () => false,
+          token: pending.token,
           ...(pending.gameId === undefined ? {} : { gameId: pending.gameId }),
         });
         continue;
@@ -310,6 +320,7 @@ export async function restorePendingDisconnects(io: GameServer) {
         roomCode: pending.roomCode,
         graceMs: remainingMs,
         token: pending.token,
+        issuedAt: pending.issuedAt,
         ...(pending.gameId === undefined ? {} : { gameId: pending.gameId }),
       });
     } catch (error) {

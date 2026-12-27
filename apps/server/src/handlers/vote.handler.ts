@@ -17,7 +17,10 @@ import { parseVoteSubmitted } from "../parse";
 import redis from "../redis";
 
 const VOTE_LOCK_TTL_MS = 5_000;
+const FACE_OFF_CLAIM_TTL_SECONDS = 3600;
 const inFlightVotes = new Set<string>();
+const scoredQuestions = new Set<string>();
+const advancedFaceOffs = new Set<string>();
 
 function voteLockKey(questionId: number, userId: string): string {
   return `VOTE_LOCK:${String(questionId)}:${userId}`;
@@ -25,6 +28,10 @@ function voteLockKey(questionId: number, userId: string): string {
 
 function voteScoredKey(gameId: number, questionId: number): string {
   return `VOTE_SCORED:${String(gameId)}:${String(questionId)}`;
+}
+
+function voteAdvancedKey(gameId: number, questionId: number): string {
+  return `VOTE_NEXT:${String(gameId)}:${String(questionId)}`;
 }
 
 async function acquireVoteLock(
@@ -41,13 +48,24 @@ async function acquireVoteLock(
     return true;
   }
 
-  const acquired = await redis.set(localKey, "1", "PX", VOTE_LOCK_TTL_MS, "NX");
-  if (acquired !== "OK") {
-    inFlightVotes.delete(localKey);
-    return false;
-  }
+  try {
+    const acquired = await redis.set(
+      localKey,
+      "1",
+      "PX",
+      VOTE_LOCK_TTL_MS,
+      "NX",
+    );
+    if (acquired !== "OK") {
+      inFlightVotes.delete(localKey);
+      return false;
+    }
 
-  return true;
+    return true;
+  } catch (error) {
+    inFlightVotes.delete(localKey);
+    throw error;
+  }
 }
 
 async function releaseVoteLock(questionId: number, userId: string) {
@@ -59,22 +77,49 @@ async function releaseVoteLock(questionId: number, userId: string) {
   await redis.del(localKey);
 }
 
-async function markVoteQuestionScored(
-  gameId: number,
-  questionId: number,
-): Promise<boolean> {
+async function claimOnce({
+  memory,
+  key,
+}: {
+  memory: Set<string>;
+  key: string;
+}): Promise<boolean> {
+  if (memory.has(key)) {
+    return false;
+  }
+
   if (!process.env.REDIS_URL) {
+    memory.add(key);
     return true;
   }
 
   const stored = await redis.set(
-    voteScoredKey(gameId, questionId),
+    key,
     "1",
     "EX",
-    3600,
+    FACE_OFF_CLAIM_TTL_SECONDS,
     "NX",
   );
-  return stored === "OK";
+  if (stored !== "OK") {
+    return false;
+  }
+
+  memory.add(key);
+  return true;
+}
+
+async function releaseClaim({
+  memory,
+  key,
+}: {
+  memory: Set<string>;
+  key: string;
+}) {
+  memory.delete(key);
+  if (!process.env.REDIS_URL) {
+    return;
+  }
+  await redis.del(key);
 }
 
 async function completeFaceOffIfReady({
@@ -99,28 +144,49 @@ async function completeFaceOffIfReady({
     return;
   }
 
-  const shouldScore = await markVoteQuestionScored(gameId, questionId);
-  if (shouldScore) {
-    const faceOffGenerations = await getFaceOffGenerations({
-      gameId,
-      round,
-    });
+  const scoredKey = voteScoredKey(gameId, questionId);
+  const claimedScore = await claimOnce({
+    memory: scoredQuestions,
+    key: scoredKey,
+  });
+  if (claimedScore) {
+    try {
+      const faceOffGenerations = await getFaceOffGenerations({
+        gameId,
+        round,
+      });
 
-    const filteredGenerations = filterFaceOffGenerationsByQuestionId({
-      questionId,
-      faceOffGenerations,
-    });
+      const filteredGenerations = filterFaceOffGenerationsByQuestionId({
+        questionId,
+        faceOffGenerations,
+      });
 
-    const voteMap = createVoteMap({
-      generations: filteredGenerations,
-      userVotes: questionVotes,
-    });
+      const voteMap = createVoteMap({
+        generations: filteredGenerations,
+        userVotes: questionVotes,
+      });
 
-    await saveVotePoints({
-      voteMap,
-      totalVotes: questionVotes.length,
-      gameId,
-    });
+      await saveVotePoints({
+        voteMap,
+        totalVotes: questionVotes.length,
+        gameId,
+      });
+    } catch (error) {
+      await releaseClaim({
+        memory: scoredQuestions,
+        key: scoredKey,
+      });
+      throw error;
+    }
+  }
+
+  const advancedKey = voteAdvancedKey(gameId, questionId);
+  const claimedAdvance = await claimOnce({
+    memory: advancedFaceOffs,
+    key: advancedKey,
+  });
+  if (!claimedAdvance) {
+    return;
   }
 
   io.to(roomCode).emit("serverEvent", {
