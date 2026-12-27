@@ -1,10 +1,6 @@
 import type { Server, Socket } from "socket.io";
 
-import {
-  checkRoomForUserAndAdd,
-  getRoom,
-  updateRoomHost,
-} from "../services/room.service";
+import { checkRoomForUserAndAdd, getRoom } from "../services/room.service";
 import {
   getActiveGameForRoom,
   getGameInfo,
@@ -17,7 +13,6 @@ import {
   schedulePendingDisconnect,
 } from "../helpers/disconnect-grace";
 import { releaseRoomMembership } from "../helpers/room-membership";
-import redis from "../redis";
 import { resumeFaceOffsForGame } from "./vote.handler";
 
 type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
@@ -37,44 +32,6 @@ async function userStillConnectedToRoom({
     (connectedSocket) =>
       getSocketHandshakeAuth(connectedSocket).userId === userId,
   );
-}
-
-async function restoreReleasedMembership({
-  io,
-  userId,
-  roomCode,
-  previousHostId,
-  gameId,
-  cachedGameState,
-}: {
-  io: GameServer;
-  userId: string;
-  roomCode: string;
-  previousHostId: string | null | undefined;
-  gameId?: string;
-  cachedGameState: string | null;
-}) {
-  await checkRoomForUserAndAdd({ userId, roomCode });
-
-  if (previousHostId === userId) {
-    await updateRoomHost({
-      newHostId: userId,
-      roomCode,
-    });
-  }
-
-  if (gameId && cachedGameState) {
-    const currentCache = await redis.get(`GAME_${gameId}`);
-    if (!currentCache) {
-      await redis.set(`GAME_${gameId}`, cachedGameState);
-      await redis.expire(`GAME_${gameId}`, 3600);
-    }
-  }
-
-  const restoredRoom = await getRoom({ code: roomCode });
-  if (restoredRoom) {
-    io.to(roomCode).emit("roomState", restoredRoom);
-  }
 }
 
 async function finalizeDisconnect({
@@ -97,14 +54,10 @@ async function finalizeDisconnect({
     return;
   }
 
-  const roomBeforeRelease = await getRoom({ code: roomCode });
   const resolvedGameId =
     gameId ??
     (await getActiveGameForRoom({ roomCode }))?.id.toString() ??
     undefined;
-  const cachedGameState = resolvedGameId
-    ? await redis.get(`GAME_${resolvedGameId}`)
-    : null;
 
   const roomInfo = await releaseRoomMembership({
     userId,
@@ -116,14 +69,10 @@ async function finalizeDisconnect({
     isCancelled() ||
     (await userStillConnectedToRoom({ io, userId, roomCode }))
   ) {
-    await restoreReleasedMembership({
-      io,
-      userId,
-      roomCode,
-      previousHostId: roomBeforeRelease?.hostId,
-      cachedGameState,
-      ...(resolvedGameId === undefined ? {} : { gameId: resolvedGameId }),
-    });
+    const restoredRoom = await checkRoomForUserAndAdd({ userId, roomCode });
+    if (restoredRoom) {
+      io.to(roomCode).emit("roomState", restoredRoom);
+    }
     return;
   }
 
