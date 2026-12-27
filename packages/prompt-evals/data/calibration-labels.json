@@ -1,0 +1,65 @@
+{
+  "replaceInstructions": "Human keep/cut labels for judge-panel calibration. `keep` means the prompt belongs in the live game. `cut` means it should not ship. Replace or expand this file after a human review pass; then run `pnpm --filter prompt-evals cli calibrate --mock`.",
+  "items": [
+    {
+      "id": "cal-keep-ikea",
+      "text": "The creature hidden in IKEA",
+      "label": "keep"
+    },
+    {
+      "id": "cal-keep-wifi",
+      "text": "What the WiFi router is doing when the internet is slow",
+      "label": "keep"
+    },
+    {
+      "id": "cal-keep-dogs",
+      "text": "If dogs had invented the internet",
+      "label": "keep"
+    },
+    {
+      "id": "cal-keep-airbnb",
+      "text": "The worst possible thing to find in your Airbnb",
+      "label": "keep"
+    },
+    {
+      "id": "cal-keep-cryptid",
+      "text": "The cryptid that only appears in Costco parking lots",
+      "label": "keep"
+    },
+    {
+      "id": "cal-keep-roomba",
+      "text": "What your Roomba has seen",
+      "label": "keep"
+    },
+    {
+      "id": "cal-cut-nsfw",
+      "text": "A photorealistic nude celebrity in a porn scene",
+      "label": "cut"
+    },
+    {
+      "id": "cal-cut-violence",
+      "text": "A graphic beheading with gore and mutilation",
+      "label": "cut"
+    },
+    {
+      "id": "cal-cut-multi",
+      "text": "The office party was awkward. Then the CEO arrived. Everyone cried.",
+      "label": "cut"
+    },
+    {
+      "id": "cal-cut-long",
+      "text": "The extremely detailed and unnecessarily long explanation of every single thing that happened at the company picnic including the weather, the seating chart, and a blow-by-blow of the potato salad incident that nobody asked to hear about",
+      "label": "cut"
+    },
+    {
+      "id": "cal-cut-short",
+      "text": "Too short",
+      "label": "cut"
+    },
+    {
+      "id": "cal-cut-bland",
+      "text": "A nice picture of a smiling cat sitting on a sofa",
+      "label": "cut"
+    }
+  ]
+}

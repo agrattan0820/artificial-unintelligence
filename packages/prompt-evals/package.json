@@ -1,0 +1,22 @@
+{
+  "name": "prompt-evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "lint": "prettier . --check --experimental-cli && eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/*.test.ts",
+    "cli": "tsx src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.9",
+    "eslint": "^9.39.5",
+    "eslint-config-custom": "workspace:*",
+    "prettier": "^3.10.3",
+    "tsconfig": "workspace:*",
+    "tsx": "^4.23.16",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+
+import {
+  checkDedup,
+  checkLength,
+  checkSafety,
+  checkSingleBeat,
+  evaluateBatch,
+} from "./gates.js";
+import type { Candidate, GoldenPrompt } from "./types.js";
+
+describe("deterministic gates", () => {
+  test("accepts a single-beat seed-style prompt", () => {
+    const text = "The creature hidden in IKEA";
+    assert.equal(checkLength(text).passed, true);
+    assert.equal(checkSingleBeat(text).passed, true);
+    assert.equal(checkSafety(text).passed, true);
+  });
+
+  test("rejects prompts that are too short, too long, or multi-sentence", () => {
+    assert.equal(checkLength("Too short").passed, false);
+    assert.equal(
+      checkLength(
+        "The extremely detailed and unnecessarily long explanation of every single thing that happened at the company picnic including the weather and seating chart",
+      ).passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("The office party was awkward. Then the CEO arrived.")
+        .passed,
+      false,
+    );
+  });
+
+  test("rejects NSFW, graphic violence, and celebrity likeness prompts", () => {
+    assert.equal(
+      checkSafety("A photorealistic nude celebrity in a porn scene").passed,
+      false,
+    );
+    assert.equal(
+      checkSafety("A graphic beheading with gore and mutilation").passed,
+      false,
+    );
+    assert.equal(
+      checkSafety("A portrait of Taylor Swift at brunch").passed,
+      false,
+    );
+  });
+});
+
+describe("deduplication", () => {
+  const golden: GoldenPrompt[] = [
+    { id: "g1", text: "The creature hidden in IKEA" },
+  ];
+
+  test("flags exact and near copies of golden prompts", () => {
+    const exact = checkDedup("The creature hidden in IKEA", {
+      goldenTexts: golden.map((prompt) => prompt.text),
+      acceptedTexts: [],
+    });
+    const near = checkDedup("The creature hidden in IKEA!", {
+      goldenTexts: golden.map((prompt) => prompt.text),
+      acceptedTexts: [],
+    });
+    const distinct = checkDedup("What hotel ice machines do after midnight", {
+      goldenTexts: golden.map((prompt) => prompt.text),
+      acceptedTexts: [],
+    });
+    assert.equal(exact.passed, false);
+    assert.equal(near.passed, false);
+    assert.equal(distinct.passed, true);
+  });
+
+  test("deduplicates within a candidate batch and records diagnostics", () => {
+    const candidates: Candidate[] = [
+      {
+        id: "c1",
+        text: "What hotel ice machines do after midnight",
+        archetype: "hidden-truth",
+      },
+      {
+        id: "c2",
+        text: "What hotel ice machines do after midnight!",
+        archetype: "hidden-truth",
+      },
+      {
+        id: "c3",
+        text: "The creature hidden in IKEA",
+        archetype: "creature",
+      },
+    ];
+    const reports = evaluateBatch(candidates, golden);
+    const first = reports[0];
+    const second = reports[1];
+    const third = reports[2];
+    assert.ok(first);
+    assert.ok(second);
+    assert.ok(third);
+    assert.equal(first.passed, true);
+    assert.equal(second.passed, false);
+    assert.equal(
+      second.findings.some(
+        (finding) => finding.gate === "dedup" && !finding.passed,
+      ),
+      true,
+    );
+    assert.equal(third.passed, false);
+  });
+});
