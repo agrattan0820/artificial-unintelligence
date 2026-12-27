@@ -34,6 +34,10 @@ type GameProps = {
   session: Session;
 };
 
+type GameSessionProps = GameProps & {
+  onFaceOffCompleteConsumed: () => void;
+};
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -68,7 +72,11 @@ function isPersistedFaceOff(state: string): boolean {
   }
 }
 
-function GameSession({ gameInfo, session }: GameProps) {
+function GameSession({
+  gameInfo,
+  session,
+  onFaceOffCompleteConsumed,
+}: GameSessionProps) {
   // Socket for real-time communication
   const socket = useContext(SocketContext);
 
@@ -112,17 +120,22 @@ function GameSession({ gameInfo, session }: GameProps) {
   };
 
   useEffect(() => {
-    if (
-      appliedCompletedFaceOff.current ||
-      !gameInfo.faceOffComplete ||
-      !state.matches("faceOff")
-    ) {
+    if (!gameInfo.faceOffComplete) {
+      appliedCompletedFaceOff.current = false;
       return;
     }
 
-    appliedCompletedFaceOff.current = true;
-    send({ type: "NEXT" });
-  }, [gameInfo.faceOffComplete, send, state]);
+    if (state.matches("faceOff") && !appliedCompletedFaceOff.current) {
+      appliedCompletedFaceOff.current = true;
+      send({ type: "NEXT" });
+    } else if (!state.matches("faceOff")) {
+      // The live NEXT already advanced this face-off. Keep the flag from
+      // surviving into the next matchup.
+      appliedCompletedFaceOff.current = true;
+    }
+
+    onFaceOffCompleteConsumed();
+  }, [gameInfo.faceOffComplete, onFaceOffCompleteConsumed, send, state]);
 
   // Send updated state to server
   const handleStateChange = useCallback(() => {
@@ -269,6 +282,13 @@ function GameSession({ gameInfo, session }: GameProps) {
 export default function Game({ gameInfo, session }: GameProps) {
   const socket = useContext(SocketContext);
   const [liveGameInfo, setLiveGameInfo] = useState(gameInfo);
+  const clearFaceOffComplete = useCallback(() => {
+    setLiveGameInfo((current) =>
+      current.faceOffComplete
+        ? { ...current, faceOffComplete: false }
+        : current,
+    );
+  }, []);
 
   useEffect(() => {
     const handleGameState = (payload: unknown) => {
@@ -321,6 +341,7 @@ export default function Game({ gameInfo, session }: GameProps) {
       key={`${String(liveGameInfo.game.id)}:${liveGameInfo.game.state}:${String(liveGameInfo.game.round)}:${liveGameInfo.submittedPlayers.join(",")}:${String(liveGameInfo.votedPlayers.length)}`}
       gameInfo={liveGameInfo}
       session={session}
+      onFaceOffCompleteConsumed={clearFaceOffComplete}
     />
   );
 }
