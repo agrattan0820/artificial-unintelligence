@@ -6,7 +6,7 @@ export default defineConfig({
     include: ["src/tests/**/*.test.ts"],
     exclude: ["dist/**", "node_modules/**"],
     pool: "threads",
-    isolate: false,
+    isolate: true,
     fileParallelism: false,
     setupFiles: ["./src/tests/setup-env.ts"],
   },
