@@ -6,7 +6,7 @@ import { useMachine } from "@xstate/react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
-import type { GameInfo, UserVote } from "@ai/utils/queries";
+import type { GameInfo } from "@ai/utils/queries";
 import { getFaceOffs, getLeaderboardById } from "@ai/utils/queries";
 import {
   parseGameId,
@@ -35,7 +35,9 @@ type GameProps = {
 };
 
 type GameSessionProps = GameProps & {
-  onFaceOffCompleteConsumed: () => void;
+  hostId: string | null;
+  pendingNext: boolean;
+  onPendingNextConsumed: () => void;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -64,18 +66,12 @@ function parsePersistedGameState(
   return parsed as unknown as SnapshotFrom<typeof gameMachine>;
 }
 
-function isPersistedFaceOff(state: string): boolean {
-  try {
-    return parsePersistedGameState(state)?.value === "faceOff";
-  } catch {
-    return false;
-  }
-}
-
 function GameSession({
   gameInfo,
   session,
-  onFaceOffCompleteConsumed,
+  hostId,
+  pendingNext,
+  onPendingNextConsumed,
 }: GameSessionProps) {
   // Socket for real-time communication
   const socket = useContext(SocketContext);
@@ -86,18 +82,8 @@ function GameSession({
   // Wait until the client mounts to avoid hydration errors
   const isMounted = useIsMounted();
 
-  // Id of the user who is the current host of the game
-  const [hostId, setHostId] = useState<string | null>(gameInfo.hostId);
-
-  // Store players who have submitted their prompts for a round
-  const [submittedPlayerIds, setSubmittedPlayerIds] = useState<Set<string>>(
-    new Set(gameInfo.submittedPlayers),
-  );
-
-  // Store players who have submitted votes for the current question
-  const [votedPlayers, setVotedPlayers] = useState<UserVote[]>(
-    gameInfo.votedPlayers,
-  );
+  const submittedPlayerIds = new Set(gameInfo.submittedPlayers);
+  const votedPlayers = gameInfo.votedPlayers;
 
   // Persisted state from server for state machine
   const serverState = parsePersistedGameState(gameInfo.game.state);
@@ -109,33 +95,47 @@ function GameSession({
       playerCount: gameInfo.players.length,
     },
   });
-  const appliedCompletedFaceOff = useRef(false);
-
-  const handleRoomState = (payload: unknown) => {
-    try {
-      setHostId(parseRoomInfo(payload).hostId);
-    } catch (error) {
-      Sentry.captureException(error);
-    }
-  };
+  const appliedCompletedFaceOff = useRef<string | null>(null);
+  const appliedRecoveryNext = useRef(false);
 
   useEffect(() => {
-    if (!gameInfo.faceOffComplete) {
-      appliedCompletedFaceOff.current = false;
+    if (
+      !gameInfo.faceOffComplete ||
+      !state.matches("faceOff") ||
+      appliedCompletedFaceOff.current === gameInfo.game.state
+    ) {
       return;
     }
 
-    if (state.matches("faceOff") && !appliedCompletedFaceOff.current) {
-      appliedCompletedFaceOff.current = true;
-      send({ type: "NEXT" });
-    } else if (!state.matches("faceOff")) {
-      // The live NEXT already advanced this face-off. Keep the flag from
-      // surviving into the next matchup.
-      appliedCompletedFaceOff.current = true;
+    appliedCompletedFaceOff.current = gameInfo.game.state;
+    appliedRecoveryNext.current = true;
+    send({ type: "NEXT" });
+    onPendingNextConsumed();
+  }, [
+    gameInfo.faceOffComplete,
+    gameInfo.game.state,
+    onPendingNextConsumed,
+    send,
+    state,
+  ]);
+
+  useEffect(() => {
+    if (!pendingNext) {
+      appliedRecoveryNext.current = false;
+      return;
     }
 
-    onFaceOffCompleteConsumed();
-  }, [gameInfo.faceOffComplete, onFaceOffCompleteConsumed, send, state]);
+    if (
+      appliedRecoveryNext.current ||
+      !(state.matches("faceOff") || state.matches("promptSubmitted"))
+    ) {
+      return;
+    }
+
+    appliedRecoveryNext.current = true;
+    send({ type: "NEXT" });
+    onPendingNextConsumed();
+  }, [onPendingNextConsumed, pendingNext, send, state]);
 
   // Send updated state to server
   const handleStateChange = useCallback(() => {
@@ -156,22 +156,22 @@ function GameSession({
   const handleServerEvent = useCallback(
     (event: unknown) => {
       try {
-        send(parseServerEvent(event));
+        const parsedEvent = parseServerEvent(event);
+        const currentValue = actor.getSnapshot().value;
+        send(parsedEvent);
+        if (
+          parsedEvent.type === "NEXT" &&
+          (currentValue === "faceOff" || currentValue === "promptSubmitted")
+        ) {
+          appliedRecoveryNext.current = true;
+          onPendingNextConsumed();
+        }
       } catch (error) {
         Sentry.captureException(error);
       }
     },
-    [send],
+    [actor, onPendingNextConsumed, send],
   );
-
-  // Update which players have submitted their generations
-  const handleOnSubmittedPlayers = (players: unknown) => {
-    try {
-      setSubmittedPlayerIds(new Set(parseSubmittedPlayers(players)));
-    } catch (error) {
-      Sentry.captureException(error);
-    }
-  };
 
   const gameId = gameInfo.game.id;
   const round = state.context.round;
@@ -198,15 +198,6 @@ function GameSession({
       ? faceOffs[state.context.questionIdx]
       : undefined;
 
-  // Update which players have voted for the current face off
-  const handleVotedPlayers = (votes: unknown) => {
-    try {
-      setVotedPlayers(parseUserVoteList(votes));
-    } catch (error) {
-      Sentry.captureException(error);
-    }
-  };
-
   // Handle "play another game" request from server
   const handlePlayAnotherGame = useCallback(
     (gameIdValue: unknown) => {
@@ -230,17 +221,11 @@ function GameSession({
 
   // Socket.io Effects
   useEffect(() => {
-    socket.on("roomState", handleRoomState);
     socket.on("serverEvent", handleServerEvent);
-    socket.on("submittedPlayers", handleOnSubmittedPlayers);
-    socket.on("votedPlayers", handleVotedPlayers);
     socket.on("playAnotherGame", handlePlayAnotherGame);
 
     return () => {
-      socket.off("roomState", handleRoomState);
       socket.off("serverEvent", handleServerEvent);
-      socket.off("submittedPlayers", handleOnSubmittedPlayers);
-      socket.off("votedPlayers", handleVotedPlayers);
       socket.off("playAnotherGame", handlePlayAnotherGame);
     };
   }, [handlePlayAnotherGame, handleServerEvent, socket]);
@@ -282,30 +267,44 @@ function GameSession({
 export default function Game({ gameInfo, session }: GameProps) {
   const socket = useContext(SocketContext);
   const [liveGameInfo, setLiveGameInfo] = useState(gameInfo);
-  const clearFaceOffComplete = useCallback(() => {
-    setLiveGameInfo((current) =>
-      current.faceOffComplete
-        ? { ...current, faceOffComplete: false }
-        : current,
-    );
+  const [hostId, setHostId] = useState(gameInfo.hostId);
+  const [pendingNext, setPendingNext] = useState(false);
+  const consumePendingNext = useCallback(() => {
+    setPendingNext(false);
   }, []);
 
   useEffect(() => {
     const handleGameState = (payload: unknown) => {
       try {
         const nextGameInfo = parseGameInfo(payload);
-        setLiveGameInfo((current) => {
-          if (
-            current.faceOffComplete &&
-            !nextGameInfo.faceOffComplete &&
-            current.game.id === nextGameInfo.game.id &&
-            current.game.state === nextGameInfo.game.state
-          ) {
-            return { ...nextGameInfo, faceOffComplete: true };
-          }
+        setLiveGameInfo(nextGameInfo);
+        setHostId(nextGameInfo.hostId);
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    };
 
-          return nextGameInfo;
-        });
+    const handleRoomState = (payload: unknown) => {
+      try {
+        setHostId(parseRoomInfo(payload).hostId);
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    };
+
+    const handleSubmittedPlayers = (payload: unknown) => {
+      try {
+        const submittedPlayers = parseSubmittedPlayers(payload);
+        setLiveGameInfo((current) => ({ ...current, submittedPlayers }));
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    };
+
+    const handleVotedPlayers = (payload: unknown) => {
+      try {
+        const votedPlayers = parseUserVoteList(payload);
+        setLiveGameInfo((current) => ({ ...current, votedPlayers }));
       } catch (error) {
         Sentry.captureException(error);
       }
@@ -317,31 +316,35 @@ export default function Game({ gameInfo, session }: GameProps) {
           return;
         }
 
-        setLiveGameInfo((current) =>
-          current.faceOffComplete || !isPersistedFaceOff(current.game.state)
-            ? current
-            : { ...current, faceOffComplete: true },
-        );
+        setPendingNext(true);
       } catch (error) {
         Sentry.captureException(error);
       }
     };
 
     socket.on("gameState", handleGameState);
+    socket.on("roomState", handleRoomState);
+    socket.on("submittedPlayers", handleSubmittedPlayers);
+    socket.on("votedPlayers", handleVotedPlayers);
     socket.on("serverEvent", handleServerEvent);
 
     return () => {
       socket.off("gameState", handleGameState);
+      socket.off("roomState", handleRoomState);
+      socket.off("submittedPlayers", handleSubmittedPlayers);
+      socket.off("votedPlayers", handleVotedPlayers);
       socket.off("serverEvent", handleServerEvent);
     };
   }, [socket]);
 
   return (
     <GameSession
-      key={`${String(liveGameInfo.game.id)}:${liveGameInfo.game.state}:${String(liveGameInfo.game.round)}:${liveGameInfo.submittedPlayers.join(",")}:${String(liveGameInfo.votedPlayers.length)}`}
+      key={`${String(liveGameInfo.game.id)}:${liveGameInfo.game.state}:${String(liveGameInfo.game.round)}`}
       gameInfo={liveGameInfo}
       session={session}
-      onFaceOffCompleteConsumed={clearFaceOffComplete}
+      hostId={hostId}
+      pendingNext={pendingNext}
+      onPendingNextConsumed={consumePendingNext}
     />
   );
 }
