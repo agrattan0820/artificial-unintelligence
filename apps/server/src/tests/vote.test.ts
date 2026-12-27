@@ -32,6 +32,22 @@ describe("calculateVotePoints", () => {
     });
     expect(newPointValue).toBe(1750);
   });
+
+  test("expects a retry from the same base points to keep the same total", () => {
+    const firstWrite = calculateVotePoints({
+      previousPointsValue: 1000,
+      userVoteCount: 3,
+      totalVotes: 4,
+    });
+    const retryWrite = calculateVotePoints({
+      previousPointsValue: 1000,
+      userVoteCount: 3,
+      totalVotes: 4,
+    });
+
+    expect(firstWrite).toBe(1750);
+    expect(retryWrite).toBe(firstWrite);
+  });
 });
 
 describe("createVoteMap", () => {

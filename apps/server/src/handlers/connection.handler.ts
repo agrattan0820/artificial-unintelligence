@@ -28,6 +28,7 @@ import {
   persistPendingDisconnect,
 } from "../helpers/pending-disconnect-store";
 import redis from "../redis";
+import { resumeFaceOffsForGame } from "./vote.handler";
 
 type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -150,11 +151,13 @@ async function finalizeDisconnect({
 }
 
 async function emitGameSnapshot({
+  io,
   socket,
   userId,
   roomCode,
   gameId,
 }: {
+  io: GameServer;
   socket: GameSocket;
   userId: string;
   roomCode: string;
@@ -190,6 +193,23 @@ async function emitGameSnapshot({
     socket.emit("startGame", gameInfo.game.id);
   }
   socket.emit("gameState", gamePageInfo);
+
+  try {
+    await resumeFaceOffsForGame({
+      io,
+      gameId: gameInfo.game.id,
+      roomCode,
+      round: gameInfo.game.round,
+      playerCount: gameInfo.players.length,
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      console.error(
+        `Failed to resume face-off scoring for game ${String(gameInfo.game.id)}`,
+        error,
+      );
+    }
+  }
 }
 
 async function pendingDisconnectWasSuperseded({
@@ -360,6 +380,7 @@ export async function checkIfExistingUser(io: GameServer, socket: GameSocket) {
         }
 
         await emitGameSnapshot({
+          io,
           socket,
           userId,
           roomCode,
