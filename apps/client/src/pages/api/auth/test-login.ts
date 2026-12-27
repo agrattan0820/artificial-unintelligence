@@ -37,6 +37,11 @@ export default async function handler(
       emailVerified: new Date(),
       createdAt: new Date(),
     });
+  } else if (existingUser.nickname !== nickname) {
+    await db
+      .update(users)
+      .set({ nickname, name: `E2E ${nickname}` })
+      .where(eq(users.id, userId));
   }
 
   // Create session

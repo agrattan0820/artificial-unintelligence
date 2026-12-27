@@ -8,16 +8,32 @@ export type SentryEnv = {
   RAILWAY_PROJECT_ID?: string | undefined;
 };
 
+function assignEnvValue(
+  env: SentryEnv,
+  key: keyof SentryEnv,
+  value: string | undefined,
+) {
+  if (value !== undefined) {
+    env[key] = value;
+  }
+}
+
 function readRuntimeEnv(): SentryEnv {
-  return {
-    SENTRY_ENABLED: process.env.SENTRY_ENABLED,
-    SENTRY_ENVIRONMENT: process.env.SENTRY_ENVIRONMENT,
-    E2E_TESTING: process.env.E2E_TESTING,
-    NODE_ENV: process.env.NODE_ENV,
-    RAILWAY_ENVIRONMENT_NAME: process.env.RAILWAY_ENVIRONMENT_NAME,
-    RAILWAY_ENVIRONMENT: process.env.RAILWAY_ENVIRONMENT,
-    RAILWAY_PROJECT_ID: process.env.RAILWAY_PROJECT_ID,
-  };
+  const env: SentryEnv = {};
+
+  assignEnvValue(env, "SENTRY_ENABLED", process.env.SENTRY_ENABLED);
+  assignEnvValue(env, "SENTRY_ENVIRONMENT", process.env.SENTRY_ENVIRONMENT);
+  assignEnvValue(env, "E2E_TESTING", process.env.E2E_TESTING);
+  assignEnvValue(env, "NODE_ENV", process.env.NODE_ENV);
+  assignEnvValue(
+    env,
+    "RAILWAY_ENVIRONMENT_NAME",
+    process.env.RAILWAY_ENVIRONMENT_NAME,
+  );
+  assignEnvValue(env, "RAILWAY_ENVIRONMENT", process.env.RAILWAY_ENVIRONMENT);
+  assignEnvValue(env, "RAILWAY_PROJECT_ID", process.env.RAILWAY_PROJECT_ID);
+
+  return env;
 }
 
 function explicitEnableFlag(env: SentryEnv): boolean | undefined {

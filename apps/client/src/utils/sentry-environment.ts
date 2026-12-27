@@ -21,30 +21,68 @@ function firstDefined(
   return values.find((value) => value !== undefined && value !== "");
 }
 
+function assignEnvValue(
+  env: SentryEnv,
+  key: keyof SentryEnv,
+  value: string | undefined,
+) {
+  if (value !== undefined) {
+    env[key] = value;
+  }
+}
+
 function readRuntimeEnv(): SentryEnv {
-  return {
-    SENTRY_ENABLED: firstDefined(
+  const env: SentryEnv = {};
+
+  assignEnvValue(
+    env,
+    "SENTRY_ENABLED",
+    firstDefined(
       process.env.NEXT_PUBLIC_SENTRY_ENABLED,
       process.env.SENTRY_ENABLED,
     ),
-    NEXT_PUBLIC_SENTRY_ENABLED: process.env.NEXT_PUBLIC_SENTRY_ENABLED,
-    SENTRY_ENVIRONMENT: firstDefined(
+  );
+  assignEnvValue(
+    env,
+    "NEXT_PUBLIC_SENTRY_ENABLED",
+    process.env.NEXT_PUBLIC_SENTRY_ENABLED,
+  );
+  assignEnvValue(
+    env,
+    "SENTRY_ENVIRONMENT",
+    firstDefined(
       process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
       process.env.SENTRY_ENVIRONMENT,
     ),
-    NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
-    E2E_TESTING: firstDefined(
-      process.env.NEXT_PUBLIC_E2E_TESTING,
-      process.env.E2E_TESTING,
-    ),
-    NEXT_PUBLIC_E2E_TESTING: process.env.NEXT_PUBLIC_E2E_TESTING,
-    NODE_ENV: process.env.NODE_ENV,
-    VERCEL_ENV: firstDefined(
-      process.env.NEXT_PUBLIC_VERCEL_ENV,
-      process.env.VERCEL_ENV,
-    ),
-    NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV,
-  };
+  );
+  assignEnvValue(
+    env,
+    "NEXT_PUBLIC_SENTRY_ENVIRONMENT",
+    process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+  );
+  assignEnvValue(
+    env,
+    "E2E_TESTING",
+    firstDefined(process.env.NEXT_PUBLIC_E2E_TESTING, process.env.E2E_TESTING),
+  );
+  assignEnvValue(
+    env,
+    "NEXT_PUBLIC_E2E_TESTING",
+    process.env.NEXT_PUBLIC_E2E_TESTING,
+  );
+  assignEnvValue(env, "NODE_ENV", process.env.NODE_ENV);
+  assignEnvValue(
+    env,
+    "VERCEL_ENV",
+    firstDefined(process.env.NEXT_PUBLIC_VERCEL_ENV, process.env.VERCEL_ENV),
+  );
+  assignEnvValue(
+    env,
+    "NEXT_PUBLIC_VERCEL_ENV",
+    process.env.NEXT_PUBLIC_VERCEL_ENV,
+  );
+
+  return env;
 }
 
 function explicitEnableFlag(env: SentryEnv): boolean | undefined {

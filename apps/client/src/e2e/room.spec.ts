@@ -1,87 +1,79 @@
-import { test, expect } from "@playwright/test";
-import { createAuthenticatedContext } from "./helpers/create-authenticated-context";
+import { expect, test } from "./fixtures";
+import {
+  closeAuthenticatedContexts,
+  createAuthenticatedContext,
+} from "./helpers/create-authenticated-context";
+import { uniqueNickname } from "./helpers/nicknames";
+import { hostRoom, joinRoomFromInvite } from "./helpers/room";
 
-test("should display invite link and invite players button in room", async ({
+test("shows the invite link and invite action in the lobby", async ({
   browser,
   baseURL,
 }) => {
-  const baseUrl = baseURL ?? "http://localhost:3000";
+  const resolvedBaseURL = baseURL ?? "http://localhost:3000";
+  const hostName = uniqueNickname("Lobby");
 
-  const { context, page } = await createAuthenticatedContext(
+  const host = await createAuthenticatedContext(
     browser,
-    "Host",
-    baseUrl,
+    hostName,
+    resolvedBaseURL,
   );
 
-  const nicknameInput = page.locator("#nickname");
-  await nicknameInput.fill("Host");
-  await page.getByRole("button", { name: "Host Game" }).click();
+  const roomCode = await hostRoom(host.page, hostName);
 
-  await expect(page).toHaveURL(/room/, { timeout: 15000 });
-  await expect(page.locator("#inviteLink")).toHaveText(/invite/);
+  await expect(host.page.locator("#inviteLink")).toContainText(
+    `/invite/${roomCode}`,
+  );
   await expect(
-    page.getByRole("button", { name: "Invite Players" }),
+    host.page.getByRole("button", { name: "Invite Players" }),
+  ).toBeVisible();
+  await expect(
+    host.page.getByText("Need 2 more players to start a game"),
   ).toBeVisible();
 
-  await context.close();
+  await closeAuthenticatedContexts(host);
 });
 
-test("should show waiting message for non-host player", async ({
+test("updates lobby messaging as players join", async ({
   browser,
   baseURL,
 }) => {
-  const baseUrl = baseURL ?? "http://localhost:3000";
+  const resolvedBaseURL = baseURL ?? "http://localhost:3000";
+  const hostName = uniqueNickname("RmH");
+  const playerTwo = uniqueNickname("Rm2");
+  const playerThree = uniqueNickname("Rm3");
 
-  // Host creates a room
-  const { context: hostContext, page: hostPage } =
-    await createAuthenticatedContext(browser, "RoomHost", baseUrl);
+  const host = await createAuthenticatedContext(
+    browser,
+    hostName,
+    resolvedBaseURL,
+  );
 
-  await hostPage.locator("#nickname").fill("RoomHost");
-  await hostPage.getByRole("button", { name: "Host Game" }).click();
-  await expect(hostPage).toHaveURL(/room/, { timeout: 15000 });
+  const roomCode = await hostRoom(host.page, hostName);
 
-  // Get invite link
-  await expect(hostPage.locator("#inviteLink")).toHaveText(/invite/);
-  const inviteURL = await hostPage.locator("#inviteLink").textContent();
-  expect(inviteURL).toBeTruthy();
+  const secondPlayer = await createAuthenticatedContext(
+    browser,
+    playerTwo,
+    resolvedBaseURL,
+  );
+  await joinRoomFromInvite(secondPlayer.page, roomCode, playerTwo);
+  await expect(
+    secondPlayer.page.getByText("Need 1 more player to start a game"),
+  ).toBeVisible();
 
-  if (inviteURL) {
-    // Player 2 joins
-    const { context: p2Context, page: p2Page } =
-      await createAuthenticatedContext(browser, "Player2", baseUrl);
+  const thirdPlayer = await createAuthenticatedContext(
+    browser,
+    playerThree,
+    resolvedBaseURL,
+  );
+  await joinRoomFromInvite(thirdPlayer.page, roomCode, playerThree);
 
-    await p2Page.goto(`http://${inviteURL}`);
-    await p2Page.locator("#nickname").fill("Player2");
-    await p2Page.getByRole("button", { name: "Join Game" }).click();
-    await expect(p2Page).toHaveURL(/room/, { timeout: 15000 });
+  await expect(
+    thirdPlayer.page.getByText("Waiting on host to start game..."),
+  ).toBeVisible();
+  await expect(
+    host.page.getByRole("button", { name: "Start Game" }),
+  ).toBeVisible();
 
-    // Non-host should see waiting message (only 2 players, need 3)
-    await expect(
-      p2Page.getByText("Need 1 more player to start a game"),
-    ).toBeVisible();
-
-    // Player 3 joins
-    const { context: p3Context, page: p3Page } =
-      await createAuthenticatedContext(browser, "Player3", baseUrl);
-
-    await p3Page.goto(`http://${inviteURL}`);
-    await p3Page.locator("#nickname").fill("Player3");
-    await p3Page.getByRole("button", { name: "Join Game" }).click();
-    await expect(p3Page).toHaveURL(/room/, { timeout: 15000 });
-
-    // Non-host with enough players should see waiting on host message
-    await expect(
-      p3Page.getByText("Waiting on host to start game..."),
-    ).toBeVisible();
-
-    // Host should see Start Game button
-    await expect(
-      hostPage.getByRole("button", { name: "Start Game" }),
-    ).toBeVisible();
-
-    await p2Context.close();
-    await p3Context.close();
-  }
-
-  await hostContext.close();
+  await closeAuthenticatedContexts(secondPlayer, thirdPlayer, host);
 });
