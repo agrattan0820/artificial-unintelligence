@@ -858,7 +858,7 @@ describeIntegration("socket.io integration", () => {
     clients.push(reconnected);
 
     const [nextGameId, gameState] = await Promise.all([
-      waitForEvent<number>(reconnected, "playAnotherGame"),
+      waitForEvent<number>(reconnected, "startGame"),
       waitForEvent<{ game: { id: number } }>(reconnected, "gameState"),
     ]);
     expect(nextGameId).toBe(newGame.id);
@@ -949,12 +949,8 @@ describeIntegration("socket.io integration", () => {
     });
     clients.push(reconnected);
 
-    const unexpectedNavigate = waitForEvent(
-      reconnected,
-      "playAnotherGame",
-      300,
-    ).then(
-      () => "playAnotherGame",
+    const unexpectedNavigate = waitForEvent(reconnected, "startGame", 300).then(
+      () => "startGame",
       () => "timeout",
     );
     const gameState = await waitForEvent<{ game: { id: number } }>(
@@ -972,6 +968,103 @@ describeIntegration("socket.io integration", () => {
       .delete(usersToRooms)
       .where(eq(usersToRooms.roomCode, olderRoomCode));
     await db.delete(rooms).where(eq(rooms.code, olderRoomCode));
+    await db.delete(sessions).where(inArray(sessions.userId, playerIds));
+    await db.delete(usersTable).where(inArray(usersTable.id, playerIds));
+  });
+
+  test("keeps a later completed game when an earlier game is still unfinished", async () => {
+    const currentApp = requireApp();
+    const playerIds = [crypto.randomUUID(), crypto.randomUUID()];
+    const sessionTokens = playerIds.map(
+      (playerId) => `session-${playerId}-${crypto.randomUUID()}`,
+    );
+    const laterRoomCode = crypto.randomBytes(4).toString("hex");
+
+    await db.insert(usersTable).values(
+      playerIds.map((id, index) => ({
+        id,
+        nickname: `Later ${String(index + 1)}`,
+        email: `${id}@example.test`,
+      })),
+    );
+    await db.insert(sessions).values(
+      playerIds.map((userId, index) => ({
+        sessionToken: sessionTokens[index] ?? "",
+        userId,
+        expires: new Date(Date.now() + 60_000),
+      })),
+    );
+    await db.insert(rooms).values({
+      code: laterRoomCode,
+      hostId: playerIds[0],
+    });
+    await db.insert(usersToRooms).values(
+      playerIds.map((userId) => ({
+        userId,
+        roomCode: laterRoomCode,
+      })),
+    );
+
+    const createdOldGames = await db
+      .insert(games)
+      .values({
+        roomCode: laterRoomCode,
+        state: "START_GAME",
+        round: 1,
+      })
+      .returning();
+    const oldGame = createdOldGames[0];
+    if (!oldGame) {
+      throw new Error("Failed to create unfinished integration game");
+    }
+    const createdNewGames = await db
+      .insert(games)
+      .values({
+        roomCode: laterRoomCode,
+        state: "START_GAME",
+        round: 1,
+        completedAt: new Date(),
+      })
+      .returning();
+    const newGame = createdNewGames[0];
+    if (!newGame) {
+      throw new Error("Failed to create later integration game");
+    }
+    await db.insert(usersToGames).values(
+      playerIds.flatMap((userId) => [
+        { userId, gameId: oldGame.id },
+        { userId, gameId: newGame.id },
+      ]),
+    );
+
+    const reconnected = connectPlayer({
+      url: currentApp.url,
+      userId: playerIds[1] ?? "",
+      sessionToken: sessionTokens[1] ?? "",
+      roomCode: laterRoomCode,
+      gameId: String(newGame.id),
+    });
+    clients.push(reconnected);
+
+    const unexpectedNavigate = waitForEvent(reconnected, "startGame", 300).then(
+      () => "startGame",
+      () => "timeout",
+    );
+    const gameState = await waitForEvent<{ game: { id: number } }>(
+      reconnected,
+      "gameState",
+    );
+    expect(gameState.game.id).toBe(newGame.id);
+    await expect(unexpectedNavigate).resolves.toBe("timeout");
+
+    await db
+      .delete(usersToGames)
+      .where(inArray(usersToGames.gameId, [oldGame.id, newGame.id]));
+    await db.delete(games).where(inArray(games.id, [oldGame.id, newGame.id]));
+    await db
+      .delete(usersToRooms)
+      .where(eq(usersToRooms.roomCode, laterRoomCode));
+    await db.delete(rooms).where(eq(rooms.code, laterRoomCode));
     await db.delete(sessions).where(inArray(sessions.userId, playerIds));
     await db.delete(usersTable).where(inArray(usersTable.id, playerIds));
   });

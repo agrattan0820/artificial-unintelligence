@@ -194,20 +194,41 @@ export default function Game({ gameInfo, session }: GameProps) {
       ? faceOffs[state.context.questionIdx]
       : undefined;
 
+  const navigateToGame = useCallback(
+    (gameIdValue: unknown) => {
+      const nextGameId = parseGameId(gameIdValue);
+      if (nextGameId === liveGameInfo.game.id) {
+        return;
+      }
+      router.push(
+        `/room/${liveGameInfo.game.roomCode}/game/${String(nextGameId)}`,
+      );
+    },
+    [liveGameInfo.game.id, liveGameInfo.game.roomCode, router],
+  );
+
   // Handle "play another game" request from server
   const handlePlayAnotherGame = useCallback(
     (gameIdValue: unknown) => {
       try {
-        const nextGameId = parseGameId(gameIdValue);
         send({ type: "NEXT" });
-        router.push(
-          `/room/${liveGameInfo.game.roomCode}/game/${String(nextGameId)}`,
-        );
+        navigateToGame(gameIdValue);
       } catch (error) {
         Sentry.captureException(error);
       }
     },
-    [liveGameInfo.game.roomCode, router, send],
+    [navigateToGame, send],
+  );
+
+  const handleStartGame = useCallback(
+    (gameIdValue: unknown) => {
+      try {
+        navigateToGame(gameIdValue);
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    },
+    [navigateToGame],
   );
 
   // Send new state to server
@@ -339,6 +360,7 @@ export default function Game({ gameInfo, session }: GameProps) {
     socket.on("submittedPlayers", handleSubmittedPlayers);
     socket.on("votedPlayers", handleVotedPlayers);
     socket.on("playAnotherGame", handlePlayAnotherGame);
+    socket.on("startGame", handleStartGame);
     socket.on("gameState", handleGameState);
 
     return () => {
@@ -347,12 +369,14 @@ export default function Game({ gameInfo, session }: GameProps) {
       socket.off("submittedPlayers", handleSubmittedPlayers);
       socket.off("votedPlayers", handleVotedPlayers);
       socket.off("playAnotherGame", handlePlayAnotherGame);
+      socket.off("startGame", handleStartGame);
       socket.off("gameState", handleGameState);
     };
   }, [
     actor,
     gameInfo.game.id,
     handlePlayAnotherGame,
+    handleStartGame,
     send,
     session.user.id,
     socket,

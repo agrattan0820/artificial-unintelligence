@@ -32,5 +32,5 @@ export default async function GamePage({
 
   const gameInfo = await getGameInfo(Number(gameId), sessionToken.value);
 
-  return <Game gameInfo={gameInfo} session={session} />;
+  return <Game key={gameInfo.game.id} gameInfo={gameInfo} session={session} />;
 }
