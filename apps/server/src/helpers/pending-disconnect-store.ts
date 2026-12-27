@@ -1,12 +1,16 @@
+import crypto from "node:crypto";
+
 import redis from "../redis";
 
 const PENDING_DISCONNECT_PREFIX = "PENDING_DISCONNECT:";
+const PENDING_DISCONNECT_TTL_MS = 24 * 60 * 60 * 1000;
 
 export type PersistedPendingDisconnect = {
   userId: string;
   roomCode: string;
   gameId?: string;
   expiresAt: number;
+  token: string;
 };
 
 function pendingDisconnectKey(userId: string, roomCode: string): string {
@@ -26,7 +30,8 @@ function parsePersistedPendingDisconnect(
       !isRecord(parsed) ||
       typeof parsed.userId !== "string" ||
       typeof parsed.roomCode !== "string" ||
-      typeof parsed.expiresAt !== "number"
+      typeof parsed.expiresAt !== "number" ||
+      typeof parsed.token !== "string"
     ) {
       return null;
     }
@@ -35,6 +40,7 @@ function parsePersistedPendingDisconnect(
       userId: parsed.userId,
       roomCode: parsed.roomCode,
       expiresAt: parsed.expiresAt,
+      token: parsed.token,
       ...(typeof parsed.gameId === "string" ? { gameId: parsed.gameId } : {}),
     };
   } catch {
@@ -47,14 +53,16 @@ export async function persistPendingDisconnect({
   roomCode,
   gameId,
   graceMs,
+  token = crypto.randomUUID(),
 }: {
   userId: string;
   roomCode: string;
   gameId?: string;
   graceMs: number;
-}): Promise<void> {
+  token?: string;
+}): Promise<string | undefined> {
   if (!process.env.REDIS_URL) {
-    return;
+    return undefined;
   }
 
   const expiresAt = Date.now() + graceMs;
@@ -64,11 +72,30 @@ export async function persistPendingDisconnect({
       userId,
       roomCode,
       expiresAt,
+      token,
       ...(gameId === undefined ? {} : { gameId }),
     }),
     "PX",
-    graceMs + 60_000,
+    PENDING_DISCONNECT_TTL_MS,
   );
+
+  return token;
+}
+
+export async function getPersistedPendingDisconnect(
+  userId: string,
+  roomCode: string,
+): Promise<PersistedPendingDisconnect | null> {
+  if (!process.env.REDIS_URL) {
+    return null;
+  }
+
+  const value = await redis.get(pendingDisconnectKey(userId, roomCode));
+  if (!value) {
+    return null;
+  }
+
+  return parsePersistedPendingDisconnect(value);
 }
 
 export async function clearPersistedPendingDisconnect(

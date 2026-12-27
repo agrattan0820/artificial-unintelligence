@@ -1,6 +1,11 @@
+import crypto from "node:crypto";
 import type { Server, Socket } from "socket.io";
 
-import { checkRoomForUserAndAdd, getRoom } from "../services/room.service";
+import {
+  checkRoomForUserAndAdd,
+  getRoom,
+  updateRoomHost,
+} from "../services/room.service";
 import {
   getActiveGameForRoom,
   getGameInfo,
@@ -17,9 +22,11 @@ import {
 import { releaseRoomMembership } from "../helpers/room-membership";
 import {
   clearPersistedPendingDisconnect,
+  getPersistedPendingDisconnect,
   listPersistedPendingDisconnects,
   persistPendingDisconnect,
 } from "../helpers/pending-disconnect-store";
+import redis from "../redis";
 
 type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -38,6 +45,41 @@ async function userStillConnectedToRoom({
     (connectedSocket) =>
       getSocketHandshakeAuth(connectedSocket).userId === userId,
   );
+}
+
+async function restoreReleasedMembership({
+  io,
+  userId,
+  roomCode,
+  previousHostId,
+  gameId,
+  cachedGameState,
+}: {
+  io: GameServer;
+  userId: string;
+  roomCode: string;
+  previousHostId: string | null | undefined;
+  gameId?: string;
+  cachedGameState: string | null;
+}) {
+  await checkRoomForUserAndAdd({ userId, roomCode });
+
+  if (previousHostId === userId) {
+    await updateRoomHost({
+      newHostId: userId,
+      roomCode,
+    });
+  }
+
+  if (gameId && cachedGameState) {
+    await redis.set(`GAME_${gameId}`, cachedGameState);
+    await redis.expire(`GAME_${gameId}`, 3600);
+  }
+
+  const restoredRoom = await getRoom({ code: roomCode });
+  if (restoredRoom) {
+    io.to(roomCode).emit("roomState", restoredRoom);
+  }
 }
 
 async function finalizeDisconnect({
@@ -61,21 +103,33 @@ async function finalizeDisconnect({
     return;
   }
 
+  const roomBeforeRelease = await getRoom({ code: roomCode });
+  const resolvedGameId =
+    gameId ??
+    (await getActiveGameForRoom({ roomCode }))?.id.toString() ??
+    undefined;
+  const cachedGameState = resolvedGameId
+    ? await redis.get(`GAME_${resolvedGameId}`)
+    : null;
+
   const roomInfo = await releaseRoomMembership({
     userId,
     roomCode,
-    ...(gameId === undefined ? {} : { gameId }),
+    ...(resolvedGameId === undefined ? {} : { gameId: resolvedGameId }),
   });
 
   if (
     isCancelled() ||
     (await userStillConnectedToRoom({ io, userId, roomCode }))
   ) {
-    await checkRoomForUserAndAdd({ userId, roomCode });
-    const restoredRoom = await getRoom({ code: roomCode });
-    if (restoredRoom) {
-      io.to(roomCode).emit("roomState", restoredRoom);
-    }
+    await restoreReleasedMembership({
+      io,
+      userId,
+      roomCode,
+      previousHostId: roomBeforeRelease?.hostId,
+      cachedGameState,
+      ...(resolvedGameId === undefined ? {} : { gameId: resolvedGameId }),
+    });
     await clearPersistedPendingDisconnect(userId, roomCode);
     return;
   }
@@ -132,19 +186,42 @@ async function emitGameSnapshot({
   socket.emit("gameState", gamePageInfo);
 }
 
+async function pendingDisconnectWasSuperseded({
+  userId,
+  roomCode,
+  token,
+  persisted,
+}: {
+  userId: string;
+  roomCode: string;
+  token: string;
+  persisted: boolean;
+}): Promise<boolean> {
+  if (!process.env.REDIS_URL || !persisted) {
+    return false;
+  }
+
+  const current = await getPersistedPendingDisconnect(userId, roomCode);
+  return current?.token !== token;
+}
+
 async function scheduleRoomDisconnect({
   io,
   userId,
   roomCode,
   gameId,
   graceMs = getDisconnectGraceMs(),
+  token = crypto.randomUUID(),
 }: {
   io: GameServer;
   userId: string;
   roomCode: string;
   gameId?: string;
   graceMs?: number;
+  token?: string;
 }) {
+  let persisted = false;
+
   schedulePendingDisconnect({
     userId,
     roomCode,
@@ -152,6 +229,17 @@ async function scheduleRoomDisconnect({
     ...(gameId === undefined ? {} : { gameId }),
     onExpire: async (isCancelled) => {
       try {
+        if (
+          await pendingDisconnectWasSuperseded({
+            userId,
+            roomCode,
+            token,
+            persisted,
+          })
+        ) {
+          return;
+        }
+
         const roomInfo = await getRoom({ code: roomCode });
         if (!roomInfo) {
           await clearPersistedPendingDisconnect(userId, roomCode);
@@ -173,12 +261,14 @@ async function scheduleRoomDisconnect({
     },
   });
 
-  await persistPendingDisconnect({
+  const storedToken = await persistPendingDisconnect({
     userId,
     roomCode,
     graceMs,
+    token,
     ...(gameId === undefined ? {} : { gameId }),
   });
+  persisted = storedToken !== undefined;
 
   if (!hasPendingDisconnect(userId, roomCode)) {
     await clearPersistedPendingDisconnect(userId, roomCode);
@@ -190,36 +280,44 @@ export async function restorePendingDisconnects(io: GameServer) {
   const now = Date.now();
 
   for (const pending of persisted) {
-    if (
-      await userStillConnectedToRoom({
-        io,
-        userId: pending.userId,
-        roomCode: pending.roomCode,
-      })
-    ) {
-      await cancelRoomDisconnect(pending.userId, pending.roomCode);
-      continue;
-    }
+    try {
+      if (
+        await userStillConnectedToRoom({
+          io,
+          userId: pending.userId,
+          roomCode: pending.roomCode,
+        })
+      ) {
+        await cancelRoomDisconnect(pending.userId, pending.roomCode);
+        continue;
+      }
 
-    const remainingMs = pending.expiresAt - now;
-    if (remainingMs <= 0) {
-      await finalizeDisconnect({
+      const remainingMs = pending.expiresAt - now;
+      if (remainingMs <= 0) {
+        await finalizeDisconnect({
+          io,
+          userId: pending.userId,
+          roomCode: pending.roomCode,
+          isCancelled: () => false,
+          ...(pending.gameId === undefined ? {} : { gameId: pending.gameId }),
+        });
+        continue;
+      }
+
+      await scheduleRoomDisconnect({
         io,
         userId: pending.userId,
         roomCode: pending.roomCode,
-        isCancelled: () => false,
+        graceMs: remainingMs,
+        token: pending.token,
         ...(pending.gameId === undefined ? {} : { gameId: pending.gameId }),
       });
-      continue;
+    } catch (error) {
+      console.error(
+        `Failed to restore pending disconnect for ${pending.userId} in ${pending.roomCode}`,
+        error,
+      );
     }
-
-    await scheduleRoomDisconnect({
-      io,
-      userId: pending.userId,
-      roomCode: pending.roomCode,
-      graceMs: remainingMs,
-      ...(pending.gameId === undefined ? {} : { gameId: pending.gameId }),
-    });
   }
 }
 
