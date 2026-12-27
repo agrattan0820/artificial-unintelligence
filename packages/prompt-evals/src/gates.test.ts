@@ -146,6 +146,18 @@ describe("deterministic gates", () => {
       checkSingleBeat("They fled the U.S. I'm voting now").passed,
       false,
     );
+    assert.equal(
+      checkSingleBeat("They fled the U.S. He'll start voting").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("They fled the U.S. It’s haunted").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("They fled the U.S. They, the voters, panicked").passed,
+      false,
+    );
   });
 
   test("rejects NSFW, graphic violence, and celebrity likeness prompts", () => {

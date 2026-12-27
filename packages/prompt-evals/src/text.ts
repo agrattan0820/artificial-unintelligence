@@ -23,7 +23,7 @@ const KNOWN_ABBREVIATION = /\b(?:Mr|Mrs|Ms|Dr|Jr|Sr|St|Prof|vs|etc)\./gi;
 const DOTTED_INITIALISM = /\b(?:[A-Z]\.){2,}/g;
 const MIDDLE_INITIAL = /\b([A-Z][a-z]+)\s+([B-HJ-Z])\.(?=\s+\S)/g;
 const CLEAR_NEW_BEAT =
-  /^\s*(?:\d|(?:Then|Suddenly|Meanwhile|Later|Afterwards|It's|He's|She's|They're|We're|You're|That's|There's|I'm|I've|I'd|I'll)\b|(?:He|She|It|They|We|You|I)(?=\s|$))/i;
+  /^\s*(?:\d|(?:Then|Suddenly|Meanwhile|Later|Afterwards|It['’]s|He['’]s|She['’]s|They['’]re|We['’]re|You['’]re|That['’]s|There['’]s|I['’]m|I['’]ve|I['’]d|I['’]ll)\b|(?:He|She|It|They|We|You|I)(?=\s|$|[,;:!?]|['’]))/i;
 const LABEL_NOUNS = new Set([
   "Answer",
   "Choice",
