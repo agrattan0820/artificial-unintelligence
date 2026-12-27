@@ -101,6 +101,14 @@ describe("deterministic gates", () => {
       false,
     );
     assert.equal(
+      checkSingleBeat("Grade B. Students panic in the hallway.").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("Plan B. Students panic in the hallway.").passed,
+      false,
+    );
+    assert.equal(
       checkSingleBeat("They fled the U.S. Then the sequel started.").passed,
       false,
     );
@@ -119,6 +127,14 @@ describe("deterministic gates", () => {
     );
     assert.equal(
       checkSingleBeat("They fled the U.S. 3 players started voting").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("They fled the U.S. I started voting").passed,
+      false,
+    );
+    assert.equal(
+      checkSingleBeat("They fled the U.S. I'm voting now").passed,
       false,
     );
   });
