@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { SnapshotFrom } from "xstate";
 import { useMachine } from "@xstate/react";
 import { useQuery } from "@tanstack/react-query";
@@ -34,6 +34,11 @@ type GameProps = {
   session: Session;
 };
 
+type GameSessionProps = GameProps & {
+  pendingFaceOffNext: boolean;
+  onFaceOffNextSettled: () => void;
+};
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -60,7 +65,12 @@ function parsePersistedGameState(
   return parsed as unknown as SnapshotFrom<typeof gameMachine>;
 }
 
-function GameSession({ gameInfo, session }: GameProps) {
+function GameSession({
+  gameInfo,
+  session,
+  pendingFaceOffNext,
+  onFaceOffNextSettled,
+}: GameSessionProps) {
   // Socket for real-time communication
   const socket = useContext(SocketContext);
 
@@ -93,6 +103,7 @@ function GameSession({ gameInfo, session }: GameProps) {
       playerCount: gameInfo.players.length,
     },
   });
+  const replayedFaceOffNext = useRef(false);
 
   const handleRoomState = (payload: unknown) => {
     try {
@@ -101,6 +112,23 @@ function GameSession({ gameInfo, session }: GameProps) {
       Sentry.captureException(error);
     }
   };
+
+  useEffect(() => {
+    if (!pendingFaceOffNext) {
+      replayedFaceOffNext.current = false;
+      return;
+    }
+
+    if (state.matches("faceOff")) {
+      if (!replayedFaceOffNext.current) {
+        replayedFaceOffNext.current = true;
+        send({ type: "NEXT" });
+      }
+      return;
+    }
+
+    onFaceOffNextSettled();
+  }, [onFaceOffNextSettled, pendingFaceOffNext, send, state]);
 
   // Send updated state to server
   const handleStateChange = useCallback(() => {
@@ -264,6 +292,11 @@ function GameSession({ gameInfo, session }: GameProps) {
 export default function Game({ gameInfo, session }: GameProps) {
   const socket = useContext(SocketContext);
   const [liveGameInfo, setLiveGameInfo] = useState(gameInfo);
+  const [pendingFaceOffNext, setPendingFaceOffNext] = useState(false);
+
+  const handleFaceOffNextSettled = useCallback(() => {
+    setPendingFaceOffNext(false);
+  }, []);
 
   useEffect(() => {
     const handleGameState = (payload: unknown) => {
@@ -274,10 +307,22 @@ export default function Game({ gameInfo, session }: GameProps) {
       }
     };
 
+    const handleServerEvent = (payload: unknown) => {
+      try {
+        if (parseServerEvent(payload).type === "NEXT") {
+          setPendingFaceOffNext(true);
+        }
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    };
+
     socket.on("gameState", handleGameState);
+    socket.on("serverEvent", handleServerEvent);
 
     return () => {
       socket.off("gameState", handleGameState);
+      socket.off("serverEvent", handleServerEvent);
     };
   }, [socket]);
 
@@ -286,6 +331,8 @@ export default function Game({ gameInfo, session }: GameProps) {
       key={`${String(liveGameInfo.game.id)}:${liveGameInfo.game.state}:${String(liveGameInfo.game.round)}:${liveGameInfo.submittedPlayers.join(",")}:${String(liveGameInfo.votedPlayers.length)}`}
       gameInfo={liveGameInfo}
       session={session}
+      pendingFaceOffNext={pendingFaceOffNext}
+      onFaceOffNextSettled={handleFaceOffNextSettled}
     />
   );
 }

@@ -2,7 +2,11 @@ import crypto from "crypto";
 import { describe, expect, test } from "vitest";
 import type { Generation } from "database";
 
-import { calculateVotePoints, createVoteMap } from "../helpers/votes";
+import {
+  accumulateFaceOffPoints,
+  calculateVotePoints,
+  createVoteMap,
+} from "../helpers/votes";
 import type { UserVote } from "../types";
 
 describe("calculateVotePoints", () => {
@@ -118,5 +122,32 @@ describe("createVoteMap", () => {
       [creator1]: 1,
       [creator2]: 1,
     });
+  });
+});
+
+describe("accumulateFaceOffPoints", () => {
+  test("rebuilds the same totals when completed face-offs are scored again", () => {
+    const faceOffs = [
+      {
+        voteMap: { alice: 3, bob: 1 },
+        totalVotes: 4,
+      },
+      {
+        voteMap: { alice: 1, bob: 3 },
+        totalVotes: 4,
+      },
+    ];
+
+    const firstPass = accumulateFaceOffPoints({
+      playerIds: ["alice", "bob"],
+      faceOffs,
+    });
+    const secondPass = accumulateFaceOffPoints({
+      playerIds: ["alice", "bob"],
+      faceOffs,
+    });
+
+    expect(firstPass).toEqual({ alice: 1000, bob: 1000 });
+    expect(secondPass).toEqual(firstPass);
   });
 });

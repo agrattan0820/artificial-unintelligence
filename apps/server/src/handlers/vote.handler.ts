@@ -1,18 +1,17 @@
 import type { Server, Socket } from "socket.io";
 
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
-import { getSocketHandshakeAuth, handleSocketError } from "../utils";
-import { getGameInfo } from "../services/game.service";
 import {
-  getFaceOffGenerations,
-  filterFaceOffGenerationsByQuestionId,
-} from "../services/generation.service";
+  getPersistedFaceOffProgress,
+  getSocketHandshakeAuth,
+  handleSocketError,
+} from "../utils";
+import { getGameInfo } from "../services/game.service";
+import { getFaceOffGenerations } from "../services/generation.service";
 import {
   createVote,
   getVotesByQuestionId,
-  createVoteMap,
-  getGamePoints,
-  saveVotePoints,
+  recomputeGameVotePoints,
 } from "../services/vote.service";
 import { parseVoteSubmitted } from "../parse";
 import redis from "../redis";
@@ -21,11 +20,8 @@ import {
   claimScorePending,
   getScoreState,
   markScoreDone,
-  readStoredScoreBasePoints,
   releaseScorePending,
-  storeScoreBasePoints,
   voteAdvancedKey,
-  votePointsBaseKey,
   voteScoredKey,
   waitForScoreProgress,
 } from "../helpers/face-off-score";
@@ -81,37 +77,6 @@ async function releaseVoteLock(questionId: number, userId: string) {
   await redis.del(localKey);
 }
 
-async function getOrCreateScoreBasePoints({
-  gameId,
-  questionId,
-  userIds,
-}: {
-  gameId: number;
-  questionId: number;
-  userIds: string[];
-}): Promise<Record<string, number>> {
-  const key = votePointsBaseKey(gameId, questionId);
-  const stored = await readStoredScoreBasePoints(key);
-  if (stored) {
-    return stored;
-  }
-
-  const currentPoints = await getGamePoints({ gameId, userIds });
-  return storeScoreBasePoints(key, currentPoints);
-}
-
-async function hasAdvanced(key: string): Promise<boolean> {
-  if (advancedFaceOffs.has(key)) {
-    return true;
-  }
-
-  if (!process.env.REDIS_URL) {
-    return false;
-  }
-
-  return (await redis.get(key)) === "1";
-}
-
 async function claimAdvance(key: string): Promise<boolean> {
   if (advancedFaceOffs.has(key)) {
     return false;
@@ -137,79 +102,80 @@ async function claimAdvance(key: string): Promise<boolean> {
   return true;
 }
 
+async function scoreFaceOffIfNeeded({
+  gameId,
+  questionId,
+  playerCount,
+}: {
+  gameId: number;
+  questionId: number;
+  playerCount: number;
+}): Promise<boolean> {
+  const scoredKey = voteScoredKey(gameId, questionId);
+  let claimToken = await claimScorePending(scoredKey);
+  if (claimToken === null) {
+    const scoreState = await waitForScoreProgress(scoredKey);
+    if (scoreState === "done") {
+      return true;
+    }
+
+    claimToken = await claimScorePending(scoredKey);
+    if (claimToken === null) {
+      return (await getScoreState(scoredKey)) === "done";
+    }
+  }
+
+  try {
+    await recomputeGameVotePoints({
+      gameId,
+      playerCount,
+    });
+    const markedDone = await markScoreDone(scoredKey, claimToken);
+    if (markedDone) {
+      return true;
+    }
+
+    return (await waitForScoreProgress(scoredKey)) === "done";
+  } catch (error) {
+    await releaseScorePending(scoredKey, claimToken);
+    throw error;
+  }
+}
+
 async function completeFaceOffIfReady({
   io,
   gameId,
   questionId,
   roomCode,
-  round,
   playerCount,
   questionVotes,
+  emitNextIfAlreadyClaimed = false,
 }: {
   io: Server<ClientToServerEvents, ServerToClientEvents>;
   gameId: number;
   questionId: number;
   roomCode: string;
-  round: number;
   playerCount: number;
   questionVotes: Awaited<ReturnType<typeof getVotesByQuestionId>>;
+  emitNextIfAlreadyClaimed?: boolean;
 }) {
   const totalNeeded = playerCount - 2; // assuming 3+ players
   if (questionVotes.length < totalNeeded) {
     return;
   }
 
-  const scoredKey = voteScoredKey(gameId, questionId);
-  let claimedScore = await claimScorePending(scoredKey);
-  if (!claimedScore) {
-    const scoreState = await waitForScoreProgress(scoredKey);
-    if (scoreState === "done") {
-      claimedScore = false;
-    } else {
-      claimedScore = await claimScorePending(scoredKey);
-      if (!claimedScore && (await getScoreState(scoredKey)) !== "done") {
-        return;
-      }
-    }
-  }
-
-  if (claimedScore) {
-    try {
-      const faceOffGenerations = await getFaceOffGenerations({
-        gameId,
-        round,
-      });
-
-      const filteredGenerations = filterFaceOffGenerationsByQuestionId({
-        questionId,
-        faceOffGenerations,
-      });
-
-      const voteMap = createVoteMap({
-        generations: filteredGenerations,
-        userVotes: questionVotes,
-      });
-      const basePoints = await getOrCreateScoreBasePoints({
-        gameId,
-        questionId,
-        userIds: Object.keys(voteMap),
-      });
-
-      await saveVotePoints({
-        voteMap,
-        totalVotes: questionVotes.length,
-        gameId,
-        basePoints,
-      });
-      await markScoreDone(scoredKey);
-    } catch (error) {
-      await releaseScorePending(scoredKey);
-      throw error;
-    }
+  const scored = await scoreFaceOffIfNeeded({
+    gameId,
+    questionId,
+    playerCount,
+  });
+  if (!scored) {
+    return;
   }
 
   const advancedKey = voteAdvancedKey(gameId, questionId);
-  if (!(await claimAdvance(advancedKey))) {
+  const claimedAdvance = await claimAdvance(advancedKey);
+  if (!claimedAdvance && !emitNextIfAlreadyClaimed) {
     return;
   }
 
@@ -224,13 +190,20 @@ export async function resumeFaceOffsForGame({
   roomCode,
   round,
   playerCount,
+  gameState,
 }: {
   io: Server<ClientToServerEvents, ServerToClientEvents>;
   gameId: number;
   roomCode: string;
   round: number;
   playerCount: number;
+  gameState: string;
 }) {
+  const progress = getPersistedFaceOffProgress(gameState);
+  if (!progress.inFaceOff) {
+    return;
+  }
+
   const faceOffGenerations = await getFaceOffGenerations({
     gameId,
     round,
@@ -240,32 +213,24 @@ export async function resumeFaceOffsForGame({
       faceOffGenerations.map((generation) => generation.generation.questionId),
     ),
   ];
-  const totalNeeded = playerCount - 2;
-
-  for (const questionId of questionIds) {
-    if (await hasAdvanced(voteAdvancedKey(gameId, questionId))) {
-      continue;
-    }
-
-    const questionVotes = await getVotesByQuestionId({
-      questionId,
-      gameId,
-    });
-    if (questionVotes.length < totalNeeded) {
-      return;
-    }
-
-    await completeFaceOffIfReady({
-      io,
-      gameId,
-      questionId,
-      roomCode,
-      round,
-      playerCount,
-      questionVotes,
-    });
+  const questionId = questionIds[progress.questionIdx];
+  if (questionId === undefined) {
     return;
   }
+
+  const questionVotes = await getVotesByQuestionId({
+    questionId,
+    gameId,
+  });
+  await completeFaceOffIfReady({
+    io,
+    gameId,
+    questionId,
+    roomCode,
+    playerCount,
+    questionVotes,
+    emitNextIfAlreadyClaimed: true,
+  });
 }
 
 export function voteSocketHandlers(
@@ -320,7 +285,6 @@ export function voteSocketHandlers(
         gameId: data.gameId,
         questionId: data.questionId,
         roomCode: gameInfo.game.roomCode,
-        round: gameInfo.game.round,
         playerCount: gameInfo.players.length,
         questionVotes,
       });

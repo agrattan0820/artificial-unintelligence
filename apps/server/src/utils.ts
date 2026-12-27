@@ -71,6 +71,34 @@ function parseJson(value: string): unknown {
   return JSON.parse(value) as unknown;
 }
 
+export function getPersistedFaceOffProgress(state: string): {
+  inFaceOff: boolean;
+  questionIdx: number;
+} {
+  if (state === "START_GAME") {
+    return { inFaceOff: false, questionIdx: 0 };
+  }
+
+  try {
+    const parsed = parseJson(state);
+    if (!isRecord(parsed) || typeof parsed.value !== "string") {
+      return { inFaceOff: false, questionIdx: 0 };
+    }
+
+    const questionIdx =
+      isRecord(parsed.context) && typeof parsed.context.questionIdx === "number"
+        ? parsed.context.questionIdx
+        : 0;
+
+    return {
+      inFaceOff: parsed.value === "faceOff",
+      questionIdx,
+    };
+  } catch {
+    return { inFaceOff: false, questionIdx: 0 };
+  }
+}
+
 export function getGameStateValue(state: string): string {
   if (state === "START_GAME") {
     return state;

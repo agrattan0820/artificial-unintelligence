@@ -8,10 +8,10 @@ import {
   votes,
   questionsToGames,
 } from "database";
-import { calculateVotePoints } from "../helpers/votes";
+import { filterFaceOffGenerationsByQuestionId } from "../helpers/generations";
+import { accumulateFaceOffPoints, createVoteMap } from "../helpers/votes";
+import { getFaceOffGenerations } from "./generation.service";
 import { requireFirst } from "../utils";
-
-export { createVoteMap } from "../helpers/votes";
 
 export async function createVote({
   userId,
@@ -90,70 +90,81 @@ export async function getVotesByGameRound({
   return votesByGameRound;
 }
 
-export async function getGamePoints({
+export async function recomputeGameVotePoints({
   gameId,
-  userIds,
+  playerCount,
 }: {
   gameId: number;
-  userIds: string[];
-}): Promise<Record<string, number>> {
-  if (userIds.length === 0) {
-    return {};
+  playerCount: number;
+}) {
+  const players = await db
+    .select({ userId: usersToGames.userId })
+    .from(usersToGames)
+    .where(eq(usersToGames.gameId, gameId));
+  const assignments = await db
+    .select({
+      questionId: questionsToGames.questionId,
+      round: questionsToGames.round,
+    })
+    .from(questionsToGames)
+    .where(eq(questionsToGames.gameId, gameId));
+  const rounds = [
+    ...new Set(assignments.map((assignment) => assignment.round)),
+  ];
+  const faceOffGenerationsByRound = new Map<
+    number,
+    Awaited<ReturnType<typeof getFaceOffGenerations>>
+  >();
+
+  for (const round of rounds) {
+    faceOffGenerationsByRound.set(
+      round,
+      await getFaceOffGenerations({ gameId, round }),
+    );
   }
 
-  const rows = await db
-    .select()
-    .from(usersToGames)
-    .where(
-      and(
-        eq(usersToGames.gameId, gameId),
-        inArray(usersToGames.userId, userIds),
-      ),
-    );
+  const completedFaceOffs: {
+    voteMap: Record<string, number>;
+    totalVotes: number;
+  }[] = [];
+  const totalNeeded = playerCount - 2;
 
-  return rows.reduce<Record<string, number>>((points, row) => {
-    points[row.userId] = row.points;
-    return points;
-  }, {});
-}
+  for (const assignment of assignments) {
+    const questionVotes = await getVotesByQuestionId({
+      questionId: assignment.questionId,
+      gameId,
+    });
+    if (questionVotes.length < totalNeeded || questionVotes.length === 0) {
+      continue;
+    }
 
-export async function saveVotePoints({
-  voteMap,
-  totalVotes,
-  gameId,
-  basePoints,
-}: {
-  voteMap: Record<string, number>;
-  totalVotes: number;
-  gameId: number;
-  basePoints?: Record<string, number>;
-}) {
-  const userIdArray = Object.keys(voteMap).map((id) => id);
+    completedFaceOffs.push({
+      voteMap: createVoteMap({
+        generations: filterFaceOffGenerationsByQuestionId({
+          questionId: assignment.questionId,
+          faceOffGenerations:
+            faceOffGenerationsByRound.get(assignment.round) ?? [],
+        }),
+        userVotes: questionVotes,
+      }),
+      totalVotes: questionVotes.length,
+    });
+  }
+
+  const points = accumulateFaceOffPoints({
+    playerIds: players.map((player) => player.userId),
+    faceOffs: completedFaceOffs,
+  });
 
   await db.transaction(async (tx) => {
-    const previousPoints = await tx
-      .select()
-      .from(usersToGames)
-      .where(
-        and(
-          eq(usersToGames.gameId, gameId),
-          inArray(usersToGames.userId, userIdArray),
-        ),
-      );
-
-    for (const prev of previousPoints) {
-      const newValue = calculateVotePoints({
-        previousPointsValue: basePoints?.[prev.userId] ?? prev.points,
-        userVoteCount: voteMap[prev.userId] ?? 0,
-        totalVotes,
-      });
+    for (const player of players) {
       await tx
         .update(usersToGames)
-        .set({ points: newValue })
+        .set({ points: points[player.userId] ?? 0 })
         .where(
           and(
-            eq(usersToGames.userId, prev.userId),
-            eq(usersToGames.gameId, prev.gameId),
+            eq(usersToGames.userId, player.userId),
+            eq(usersToGames.gameId, gameId),
           ),
         );
     }

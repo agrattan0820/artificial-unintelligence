@@ -180,7 +180,7 @@ async function emitGameSnapshot({
   }
 
   const playerInGame = gameInfo.players.some((player) => player.id === userId);
-  if (!playerInGame) {
+  if (!playerInGame || gameInfo.game.roomCode !== roomCode) {
     return;
   }
 
@@ -198,9 +198,10 @@ async function emitGameSnapshot({
     await resumeFaceOffsForGame({
       io,
       gameId: gameInfo.game.id,
-      roomCode,
+      roomCode: gameInfo.game.roomCode,
       round: gameInfo.game.round,
       playerCount: gameInfo.players.length,
+      gameState: gameInfo.game.state,
     });
   } catch (error) {
     if (error instanceof Error) {

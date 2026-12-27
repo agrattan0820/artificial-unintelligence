@@ -4,11 +4,7 @@ import {
   claimScorePending,
   getScoreState,
   markScoreDone,
-  parseBasePoints,
-  readStoredScoreBasePoints,
   releaseScorePending,
-  storeScoreBasePoints,
-  votePointsBaseKey,
   voteScoredKey,
   waitForScoreProgress,
 } from "../helpers/face-off-score";
@@ -17,23 +13,11 @@ import redis, { closeRedis } from "../redis";
 const canRun = Boolean(process.env.REDIS_URL);
 const describeStore = canRun ? describe : describe.skip;
 
-describe("parseBasePoints", () => {
-  test("parses a stored base-points snapshot", () => {
-    expect(parseBasePoints(JSON.stringify({ alice: 1000, bob: 250 }))).toEqual({
-      alice: 1000,
-      bob: 250,
-    });
-    expect(parseBasePoints("not-json")).toBeNull();
-    expect(parseBasePoints(JSON.stringify({ alice: "1000" }))).toBeNull();
-  });
-});
-
 describeStore("face-off score recovery", () => {
   const scoredKey = voteScoredKey(91, 17);
-  const baseKey = votePointsBaseKey(91, 17);
 
   afterEach(async () => {
-    await redis.del(scoredKey, baseKey);
+    await redis.del(scoredKey);
   });
 
   afterAll(async () => {
@@ -41,43 +25,60 @@ describeStore("face-off score recovery", () => {
   });
 
   test("lets a later caller reclaim scoring after a pending claim expires", async () => {
-    await expect(claimScorePending(scoredKey)).resolves.toBe(true);
-    await expect(claimScorePending(scoredKey)).resolves.toBe(false);
+    await expect(claimScorePending(scoredKey)).resolves.toEqual(
+      expect.any(String),
+    );
+    await expect(claimScorePending(scoredKey)).resolves.toBeNull();
     await expect(getScoreState(scoredKey)).resolves.toBe("pending");
 
     await redis.pexpire(scoredKey, 200);
 
     await expect(waitForScoreProgress(scoredKey)).resolves.toBeNull();
-    await expect(claimScorePending(scoredKey)).resolves.toBe(true);
+    await expect(claimScorePending(scoredKey)).resolves.toEqual(
+      expect.any(String),
+    );
   });
 
   test("keeps a completed score from being claimed again", async () => {
-    await expect(claimScorePending(scoredKey)).resolves.toBe(true);
-    await markScoreDone(scoredKey);
+    const token = await claimScorePending(scoredKey);
+    if (token === null) {
+      throw new Error("Expected to claim scoring");
+    }
+    await expect(markScoreDone(scoredKey, token)).resolves.toBe(true);
 
     await expect(getScoreState(scoredKey)).resolves.toBe("done");
-    await expect(claimScorePending(scoredKey)).resolves.toBe(false);
+    await expect(claimScorePending(scoredKey)).resolves.toBeNull();
   });
 
   test("releases a pending claim so scoring can retry immediately", async () => {
-    await expect(claimScorePending(scoredKey)).resolves.toBe(true);
-    await releaseScorePending(scoredKey);
+    const token = await claimScorePending(scoredKey);
+    if (token === null) {
+      throw new Error("Expected to claim scoring");
+    }
+    await releaseScorePending(scoredKey, token);
 
     await expect(getScoreState(scoredKey)).resolves.toBeNull();
-    await expect(claimScorePending(scoredKey)).resolves.toBe(true);
+    await expect(claimScorePending(scoredKey)).resolves.toEqual(
+      expect.any(String),
+    );
   });
 
-  test("reuses the first stored base-points snapshot on retry", async () => {
-    await expect(
-      storeScoreBasePoints(baseKey, { alice: 1000, bob: 0 }),
-    ).resolves.toEqual({ alice: 1000, bob: 0 });
+  test("does not let an expired scorer release or finish a newer claim", async () => {
+    const staleToken = await claimScorePending(scoredKey);
+    if (staleToken === null) {
+      throw new Error("Expected to claim scoring");
+    }
 
-    await expect(
-      storeScoreBasePoints(baseKey, { alice: 1750, bob: 250 }),
-    ).resolves.toEqual({ alice: 1000, bob: 0 });
-    await expect(readStoredScoreBasePoints(baseKey)).resolves.toEqual({
-      alice: 1000,
-      bob: 0,
-    });
+    await redis.del(scoredKey);
+    const currentToken = await claimScorePending(scoredKey);
+    if (currentToken === null) {
+      throw new Error("Expected to reclaim scoring");
+    }
+
+    await releaseScorePending(scoredKey, staleToken);
+    await expect(getScoreState(scoredKey)).resolves.toBe("pending");
+    await expect(markScoreDone(scoredKey, staleToken)).resolves.toBe(false);
+    await expect(getScoreState(scoredKey)).resolves.toBe("pending");
+    await expect(markScoreDone(scoredKey, currentToken)).resolves.toBe(true);
   });
 });
