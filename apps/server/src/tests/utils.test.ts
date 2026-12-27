@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { getRandomInt, shuffleArray } from "../helpers/random";
+import { getSocketHandshakeAuth } from "../utils";
 
 describe("randomInt", () => {
   test("expects random integer to be greater than or equal to 0 and less than 100", () => {
@@ -27,5 +28,33 @@ describe("shuffleArray", () => {
     const shuffledArray = shuffleArray(arrCopy);
 
     expect(shuffledArray).not.toEqual(arrOfNums);
+  });
+});
+
+describe("getSocketHandshakeAuth", () => {
+  test("reads handshake auth from a live socket or a fetched remote socket", () => {
+    expect(
+      getSocketHandshakeAuth({
+        handshake: {
+          auth: {
+            userId: "user-1",
+            roomCode: "abcd1234",
+            gameId: "12",
+          },
+        },
+      }),
+    ).toEqual({
+      userId: "user-1",
+      roomCode: "abcd1234",
+      gameId: "12",
+    });
+  });
+
+  test("ignores malformed handshake auth", () => {
+    expect(
+      getSocketHandshakeAuth({
+        handshake: { auth: "nope" },
+      }),
+    ).toEqual({});
   });
 });

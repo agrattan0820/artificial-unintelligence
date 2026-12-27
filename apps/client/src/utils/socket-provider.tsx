@@ -4,12 +4,34 @@ import { createContext, useEffect } from "react";
 import toast from "react-hot-toast";
 
 import { socket } from "./socket";
-import { parseSocketMessage } from "./parse";
+import { isRecord, parseSocketMessage } from "./parse";
 import { useParams } from "next/navigation";
 import type { Session } from "next-auth";
 import * as Sentry from "@sentry/nextjs";
 
 export const SocketContext = createContext(socket);
+
+function readParam(value: string | string[] | undefined): string {
+  return typeof value === "string" ? value : "";
+}
+
+function rejoinRoomFromAuth() {
+  const auth: unknown = socket.auth;
+  if (!isRecord(auth)) {
+    return;
+  }
+
+  const userId = typeof auth.userId === "string" ? auth.userId : "";
+  const roomCode = typeof auth.roomCode === "string" ? auth.roomCode : "";
+  if (!userId || !roomCode) {
+    return;
+  }
+
+  socket.emit("connectToRoom", {
+    userId,
+    code: roomCode,
+  });
+}
 
 export default function SocketProvider({
   children,
@@ -19,6 +41,8 @@ export default function SocketProvider({
   session: Session;
 }) {
   const params = useParams();
+  const roomCode = readParam(params?.code);
+  const gameId = readParam(params?.gameId);
 
   const socketMessage = (msg: unknown) => {
     try {
@@ -46,23 +70,33 @@ export default function SocketProvider({
   useEffect(() => {
     socket.auth = {
       userId: session.user.id,
-      roomCode: params?.code ?? "",
-      gameId: params?.gameId ?? "",
+      roomCode,
+      gameId,
     };
+  }, [gameId, roomCode, session.user.id]);
+
+  useEffect(() => {
     if (session.user.id) {
       socket.connect();
     }
+
+    const handleConnect = () => {
+      rejoinRoomFromAuth();
+    };
+
+    socket.on("connect", handleConnect);
     socket.on("connect_error", socketConnectError);
     socket.on("message", socketMessage);
     socket.on("error", socketError);
 
     return () => {
+      socket.off("connect", handleConnect);
       socket.off("connect_error", socketConnectError);
       socket.off("message", socketMessage);
       socket.off("error", socketError);
       socket.disconnect();
     };
-  }, [params?.code, params?.gameId, session.user.id]);
+  }, [roomCode, session.user.id]);
 
   return (
     <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>

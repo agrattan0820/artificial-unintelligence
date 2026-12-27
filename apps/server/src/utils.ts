@@ -40,9 +40,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-export function getSocketHandshakeAuth(
-  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
-) {
+export function getSocketHandshakeAuth(socket: {
+  handshake: { auth: unknown };
+}) {
   const auth: unknown = socket.handshake.auth;
   if (!isRecord(auth)) {
     return {};

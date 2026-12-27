@@ -1,7 +1,7 @@
 import { pingDatabase } from "database";
 import { buildServer } from "./server";
 
-const server = buildServer();
+const { server } = buildServer();
 
 const port = Number.parseInt(process.env.PORT ?? "8080");
 

@@ -73,10 +73,14 @@ export default function Lobby({
   };
 
   useEffect(() => {
-    socket.emit("connectToRoom", {
-      userId: session.user.id,
-      code: roomInfo.code,
-    });
+    const joinRoom = () => {
+      socket.emit("connectToRoom", {
+        userId: session.user.id,
+        code: roomInfo.code,
+      });
+    };
+
+    joinRoom();
     socket.on("roomState", handleRoomState);
     socket.on("startGame", handleStartGame);
     socket.on("error", handleError);
