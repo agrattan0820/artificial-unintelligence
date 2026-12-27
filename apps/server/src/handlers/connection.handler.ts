@@ -24,6 +24,7 @@ import {
   clearPersistedPendingDisconnect,
   getPersistedPendingDisconnect,
   listPersistedPendingDisconnects,
+  allocatePendingDisconnectGeneration,
   persistPendingDisconnect,
 } from "../helpers/pending-disconnect-store";
 import redis from "../redis";
@@ -217,7 +218,7 @@ async function scheduleRoomDisconnect({
   gameId,
   graceMs = getDisconnectGraceMs(),
   token = crypto.randomUUID(),
-  issuedAt = Date.now(),
+  generation,
 }: {
   io: GameServer;
   userId: string;
@@ -225,7 +226,7 @@ async function scheduleRoomDisconnect({
   gameId?: string;
   graceMs?: number;
   token?: string;
-  issuedAt?: number;
+  generation?: number;
 }) {
   let persisted = false;
 
@@ -269,12 +270,14 @@ async function scheduleRoomDisconnect({
     },
   });
 
+  const resolvedGeneration =
+    generation ?? (await allocatePendingDisconnectGeneration(userId, roomCode));
   await persistPendingDisconnect({
     userId,
     roomCode,
     graceMs,
     token,
-    issuedAt,
+    generation: resolvedGeneration,
     ...(gameId === undefined ? {} : { gameId }),
   });
   persisted = Boolean(process.env.REDIS_URL);
@@ -320,7 +323,7 @@ export async function restorePendingDisconnects(io: GameServer) {
         roomCode: pending.roomCode,
         graceMs: remainingMs,
         token: pending.token,
-        issuedAt: pending.issuedAt,
+        generation: pending.generation,
         ...(pending.gameId === undefined ? {} : { gameId: pending.gameId }),
       });
     } catch (error) {

@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import redis from "../redis";
 
 const PENDING_DISCONNECT_PREFIX = "PENDING_DISCONNECT:";
+const PENDING_DISCONNECT_GEN_PREFIX = "PENDING_DISCONNECT_GEN:";
 const PENDING_DISCONNECT_TTL_MS = 24 * 60 * 60 * 1000;
 
 const PERSIST_IF_CURRENT_SCRIPT = `
@@ -11,10 +12,10 @@ if current then
   local ok, parsed = pcall(cjson.decode, current)
   if ok and type(parsed) == 'table' then
     local existingToken = parsed['token']
-    local existingIssuedAt = tonumber(parsed['issuedAt']) or 0
+    local existingGeneration = tonumber(parsed['generation']) or tonumber(parsed['issuedAt']) or 0
     local incomingToken = ARGV[1]
-    local incomingIssuedAt = tonumber(ARGV[2]) or 0
-    if existingToken ~= incomingToken and existingIssuedAt > incomingIssuedAt then
+    local incomingGeneration = tonumber(ARGV[2]) or 0
+    if existingToken ~= incomingToken and existingGeneration >= incomingGeneration then
       return 0
     end
   end
@@ -40,12 +41,19 @@ export type PersistedPendingDisconnect = {
   roomCode: string;
   gameId?: string;
   expiresAt: number;
-  issuedAt: number;
+  generation: number;
   token: string;
 };
 
 function pendingDisconnectKey(userId: string, roomCode: string): string {
   return `${PENDING_DISCONNECT_PREFIX}${userId}:${roomCode}`;
+}
+
+function pendingDisconnectGenerationKey(
+  userId: string,
+  roomCode: string,
+): string {
+  return `${PENDING_DISCONNECT_GEN_PREFIX}${userId}:${roomCode}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -71,7 +79,12 @@ function parsePersistedPendingDisconnect(
       userId: parsed.userId,
       roomCode: parsed.roomCode,
       expiresAt: parsed.expiresAt,
-      issuedAt: typeof parsed.issuedAt === "number" ? parsed.issuedAt : 0,
+      generation:
+        typeof parsed.generation === "number"
+          ? parsed.generation
+          : typeof parsed.issuedAt === "number"
+            ? parsed.issuedAt
+            : 0,
       token: parsed.token,
       ...(typeof parsed.gameId === "string" ? { gameId: parsed.gameId } : {}),
     };
@@ -86,25 +99,27 @@ export async function persistPendingDisconnect({
   gameId,
   graceMs,
   token = crypto.randomUUID(),
-  issuedAt = Date.now(),
+  generation,
 }: {
   userId: string;
   roomCode: string;
   gameId?: string;
   graceMs: number;
   token?: string;
-  issuedAt?: number;
+  generation?: number;
 }): Promise<boolean> {
   if (!process.env.REDIS_URL) {
     return false;
   }
 
+  const resolvedGeneration =
+    generation ?? (await allocatePendingDisconnectGeneration(userId, roomCode));
   const expiresAt = Date.now() + graceMs;
   const payload = JSON.stringify({
     userId,
     roomCode,
     expiresAt,
-    issuedAt,
+    generation: resolvedGeneration,
     token,
     ...(gameId === undefined ? {} : { gameId }),
   });
@@ -114,12 +129,26 @@ export async function persistPendingDisconnect({
     1,
     pendingDisconnectKey(userId, roomCode),
     token,
-    String(issuedAt),
+    String(resolvedGeneration),
     payload,
     String(PENDING_DISCONNECT_TTL_MS),
   );
 
   return Number(stored) === 1;
+}
+
+export async function allocatePendingDisconnectGeneration(
+  userId: string,
+  roomCode: string,
+): Promise<number> {
+  if (!process.env.REDIS_URL) {
+    return 0;
+  }
+
+  const key = pendingDisconnectGenerationKey(userId, roomCode);
+  const generation = await redis.incr(key);
+  await redis.pexpire(key, PENDING_DISCONNECT_TTL_MS);
+  return generation;
 }
 
 export async function getPersistedPendingDisconnect(

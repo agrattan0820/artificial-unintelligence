@@ -101,24 +101,24 @@ export async function saveVotePoints({
 }) {
   const userIdArray = Object.keys(voteMap).map((id) => id);
 
-  const previousPoints = await db
-    .select()
-    .from(usersToGames)
-    .where(
-      and(
-        eq(usersToGames.gameId, gameId),
-        inArray(usersToGames.userId, userIdArray),
-      ),
-    );
+  await db.transaction(async (tx) => {
+    const previousPoints = await tx
+      .select()
+      .from(usersToGames)
+      .where(
+        and(
+          eq(usersToGames.gameId, gameId),
+          inArray(usersToGames.userId, userIdArray),
+        ),
+      );
 
-  await Promise.all(
-    previousPoints.map(async (prev) => {
+    for (const prev of previousPoints) {
       const newValue = calculateVotePoints({
         previousPointsValue: prev.points,
         userVoteCount: voteMap[prev.userId] ?? 0,
         totalVotes,
       });
-      await db
+      await tx
         .update(usersToGames)
         .set({ points: newValue })
         .where(
@@ -127,6 +127,6 @@ export async function saveVotePoints({
             eq(usersToGames.gameId, prev.gameId),
           ),
         );
-    }),
-  );
+    }
+  });
 }

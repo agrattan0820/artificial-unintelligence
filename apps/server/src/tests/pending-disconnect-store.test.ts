@@ -33,7 +33,7 @@ describeStore("pending disconnect store", () => {
         roomCode,
         graceMs: 12_000,
         token: newerToken,
-        issuedAt: 2_000,
+        generation: 2,
       }),
     ).resolves.toBe(true);
 
@@ -43,7 +43,7 @@ describeStore("pending disconnect store", () => {
         roomCode,
         graceMs: 12_000,
         token: olderToken,
-        issuedAt: 1_000,
+        generation: 1,
       }),
     ).resolves.toBe(false);
 
@@ -51,7 +51,7 @@ describeStore("pending disconnect store", () => {
       getPersistedPendingDisconnect(userId, roomCode),
     ).resolves.toMatchObject({
       token: newerToken,
-      issuedAt: 2_000,
+      generation: 2,
     });
   });
 
@@ -62,7 +62,7 @@ describeStore("pending disconnect store", () => {
       roomCode,
       graceMs: 12_000,
       token,
-      issuedAt: Date.now(),
+      generation: 1,
     });
 
     await clearPersistedPendingDisconnect(
@@ -89,20 +89,50 @@ describeStore("pending disconnect store", () => {
       roomCode,
       graceMs: 12_000,
       token: olderToken,
-      issuedAt: 1_000,
+      generation: 1,
     });
     await persistPendingDisconnect({
       userId,
       roomCode,
       graceMs: 12_000,
       token: newerToken,
-      issuedAt: 2_000,
+      generation: 2,
     });
 
     await expect(
       getPersistedPendingDisconnect(userId, roomCode),
     ).resolves.toMatchObject({
       token: newerToken,
+    });
+  });
+
+  test("does not overwrite a newer token when generations are equal", async () => {
+    const firstToken = crypto.randomUUID();
+    const secondToken = crypto.randomUUID();
+
+    await persistPendingDisconnect({
+      userId,
+      roomCode,
+      graceMs: 12_000,
+      token: firstToken,
+      generation: 4,
+    });
+
+    await expect(
+      persistPendingDisconnect({
+        userId,
+        roomCode,
+        graceMs: 12_000,
+        token: secondToken,
+        generation: 4,
+      }),
+    ).resolves.toBe(false);
+
+    await expect(
+      getPersistedPendingDisconnect(userId, roomCode),
+    ).resolves.toMatchObject({
+      token: firstToken,
+      generation: 4,
     });
   });
 });
