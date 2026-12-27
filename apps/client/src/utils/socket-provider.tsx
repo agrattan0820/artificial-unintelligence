@@ -101,14 +101,12 @@ export default function SocketProvider({
     };
 
     socket.on("connect", handleConnect);
-    socket.io.on("reconnect", handleConnect);
     socket.on("connect_error", socketConnectError);
     socket.on("message", socketMessage);
     socket.on("error", socketError);
 
     return () => {
       socket.off("connect", handleConnect);
-      socket.io.off("reconnect", handleConnect);
       socket.off("connect_error", socketConnectError);
       socket.off("message", socketMessage);
       socket.off("error", socketError);

@@ -81,15 +81,11 @@ export default function Lobby({
     };
 
     joinRoom();
-    socket.on("connect", joinRoom);
-    socket.io.on("reconnect", joinRoom);
     socket.on("roomState", handleRoomState);
     socket.on("startGame", handleStartGame);
     socket.on("error", handleError);
 
     return () => {
-      socket.off("connect", joinRoom);
-      socket.io.off("reconnect", joinRoom);
       socket.off("roomState", handleRoomState);
       socket.off("startGame", handleStartGame);
       socket.off("error", handleError);

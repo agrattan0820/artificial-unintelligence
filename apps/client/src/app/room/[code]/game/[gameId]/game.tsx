@@ -223,15 +223,6 @@ function GameSession({
 
   // Socket.io Effects
   useEffect(() => {
-    const rejoinRoom = () => {
-      socket.emit("connectToRoom", {
-        userId: session.user.id,
-        code: gameInfo.game.roomCode,
-      });
-    };
-
-    socket.on("connect", rejoinRoom);
-    socket.io.on("reconnect", rejoinRoom);
     socket.on("roomState", handleRoomState);
     socket.on("serverEvent", handleServerEvent);
     socket.on("submittedPlayers", handleOnSubmittedPlayers);
@@ -239,21 +230,13 @@ function GameSession({
     socket.on("playAnotherGame", handlePlayAnotherGame);
 
     return () => {
-      socket.off("connect", rejoinRoom);
-      socket.io.off("reconnect", rejoinRoom);
       socket.off("roomState", handleRoomState);
       socket.off("serverEvent", handleServerEvent);
       socket.off("submittedPlayers", handleOnSubmittedPlayers);
       socket.off("votedPlayers", handleVotedPlayers);
       socket.off("playAnotherGame", handlePlayAnotherGame);
     };
-  }, [
-    gameInfo.game.roomCode,
-    handlePlayAnotherGame,
-    handleServerEvent,
-    session.user.id,
-    socket,
-  ]);
+  }, [handlePlayAnotherGame, handleServerEvent, socket]);
 
   return (
     <main
