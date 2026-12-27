@@ -48,11 +48,13 @@ export async function getGameRoundGenerations({
 export async function getFaceOffGenerations({
   gameId,
   round,
+  executor = db,
 }: {
   gameId: number;
   round: number;
+  executor?: Pick<typeof db, "select">;
 }): Promise<GameRoundGeneration[]> {
-  const gameRoundGenerations = await db
+  const gameRoundGenerations = await executor
     .select({
       generation: generations,
       question: {
