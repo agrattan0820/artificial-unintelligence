@@ -1,14 +1,28 @@
 import type { Server, Socket } from "socket.io";
 
-import { checkRoomForUserAndAdd, getRoom } from "../services/room.service";
-import { getActiveGameForRoom } from "../services/game.service";
-import { getSocketHandshakeAuth, handleSocketError } from "../utils";
+import {
+  checkRoomForUserAndAdd,
+  getRoom,
+  updateRoomHost,
+} from "../services/room.service";
+import {
+  getJoinedRoomCodes,
+  getSocketHandshakeAuth,
+  handleSocketError,
+} from "../utils";
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
 import {
-  cancelPendingDisconnect,
+  hasLeftRoom,
+  markRoomMember,
   schedulePendingDisconnect,
+  withRoomPresence,
+  type DisconnectFinalizeStatus,
 } from "../helpers/disconnect-grace";
-import { releaseRoomMembership } from "../helpers/room-membership";
+import {
+  deleteActiveGameCache,
+  releaseRoomMembership,
+  resolveActiveGameId,
+} from "../helpers/room-membership";
 
 type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -29,83 +43,126 @@ async function userStillConnectedToRoom({
   );
 }
 
-async function finalizeDisconnect({
+async function shouldKeepMembership({
   io,
   userId,
   roomCode,
-  gameId,
-  isCancelled,
+  status,
 }: {
   io: GameServer;
   userId: string;
   roomCode: string;
-  gameId?: string;
-  isCancelled: () => boolean;
+  status: DisconnectFinalizeStatus;
+}): Promise<boolean> {
+  if (status.hasLeft() || hasLeftRoom(userId, roomCode)) {
+    return false;
+  }
+
+  return (
+    status.isCancelled() ||
+    (await userStillConnectedToRoom({ io, userId, roomCode }))
+  );
+}
+
+async function restoreRoomMembership({
+  io,
+  userId,
+  roomCode,
+  wasHost,
+}: {
+  io: GameServer;
+  userId: string;
+  roomCode: string;
+  wasHost: boolean;
 }) {
-  if (
-    isCancelled() ||
-    (await userStillConnectedToRoom({ io, userId, roomCode }))
-  ) {
+  const restoredRoom = await checkRoomForUserAndAdd({ userId, roomCode });
+  if (!restoredRoom) {
     return;
   }
 
-  const resolvedGameId =
-    gameId ??
-    (await getActiveGameForRoom({ roomCode }))?.id.toString() ??
-    undefined;
-
-  const roomInfo = await releaseRoomMembership({
-    userId,
-    roomCode,
-    ...(resolvedGameId === undefined ? {} : { gameId: resolvedGameId }),
-  });
-
-  if (
-    isCancelled() ||
-    (await userStillConnectedToRoom({ io, userId, roomCode }))
-  ) {
-    const restoredRoom = await checkRoomForUserAndAdd({ userId, roomCode });
-    if (restoredRoom) {
-      io.to(roomCode).emit("roomState", restoredRoom);
+  if (wasHost && restoredRoom.hostId !== userId) {
+    await updateRoomHost({ newHostId: userId, roomCode });
+    const roomWithHost = await getRoom({ code: roomCode });
+    if (roomWithHost) {
+      io.to(roomCode).emit("roomState", roomWithHost);
+      return;
     }
-    return;
   }
 
-  if (!roomInfo) {
-    return;
-  }
+  io.to(roomCode).emit("roomState", restoredRoom);
+}
 
-  io.to(roomCode).emit("roomState", roomInfo);
+async function finalizeDisconnect({
+  io,
+  userId,
+  roomCode,
+  status,
+}: {
+  io: GameServer;
+  userId: string;
+  roomCode: string;
+  status: DisconnectFinalizeStatus;
+}) {
+  await withRoomPresence(userId, roomCode, async () => {
+    if (await shouldKeepMembership({ io, userId, roomCode, status })) {
+      return;
+    }
+
+    const roomBeforeRelease = await getRoom({ code: roomCode });
+    if (!roomBeforeRelease) {
+      return;
+    }
+
+    const wasHost = roomBeforeRelease.hostId === userId;
+    const resolvedGameId = await resolveActiveGameId(roomCode);
+
+    const roomInfo = await releaseRoomMembership({
+      userId,
+      roomCode,
+      deleteGameCache: false,
+      ...(resolvedGameId === undefined ? {} : { gameId: resolvedGameId }),
+    });
+
+    if (await shouldKeepMembership({ io, userId, roomCode, status })) {
+      await restoreRoomMembership({ io, userId, roomCode, wasHost });
+      return;
+    }
+
+    if (!roomInfo) {
+      await deleteActiveGameCache({
+        roomCode,
+        ...(resolvedGameId === undefined ? {} : { gameId: resolvedGameId }),
+      });
+      return;
+    }
+
+    io.to(roomCode).emit("roomState", roomInfo);
+  });
 }
 
 function scheduleRoomDisconnect({
   io,
   userId,
   roomCode,
-  gameId,
 }: {
   io: GameServer;
   userId: string;
   roomCode: string;
-  gameId?: string;
 }) {
+  if (hasLeftRoom(userId, roomCode)) {
+    return;
+  }
+
   schedulePendingDisconnect({
     userId,
     roomCode,
-    ...(gameId === undefined ? {} : { gameId }),
-    onExpire: async (isCancelled) => {
+    onExpire: async (status) => {
       try {
-        const roomInfo = await getRoom({ code: roomCode });
-        if (!roomInfo) {
-          return;
-        }
-
         await finalizeDisconnect({
           io,
           userId,
           roomCode,
-          isCancelled,
-          ...(gameId === undefined ? {} : { gameId }),
+          status,
         });
       } catch (error) {
         if (error instanceof Error) {
@@ -117,7 +174,7 @@ function scheduleRoomDisconnect({
 }
 
 export function cancelRoomDisconnect(userId: string, roomCode: string) {
-  cancelPendingDisconnect(userId, roomCode);
+  markRoomMember(userId, roomCode);
 }
 
 export async function checkIfExistingUser(io: GameServer, socket: GameSocket) {
@@ -147,17 +204,23 @@ export async function checkIfExistingUser(io: GameServer, socket: GameSocket) {
 
 export function connectionSocketHandlers(io: GameServer, socket: GameSocket) {
   socket.on("disconnecting", () => {
-    const { userId, roomCode, gameId } = getSocketHandshakeAuth(socket);
+    const { userId, roomCode } = getSocketHandshakeAuth(socket);
 
-    if (!userId || !roomCode) {
+    if (!userId) {
       return;
     }
 
-    scheduleRoomDisconnect({
-      io,
-      userId,
-      roomCode,
-      ...(gameId === undefined ? {} : { gameId }),
-    });
+    const roomCodes = new Set(getJoinedRoomCodes(socket));
+    if (roomCode && !hasLeftRoom(userId, roomCode)) {
+      roomCodes.add(roomCode);
+    }
+
+    for (const joinedRoomCode of roomCodes) {
+      scheduleRoomDisconnect({
+        io,
+        userId,
+        roomCode: joinedRoomCode,
+      });
+    }
   });
 }

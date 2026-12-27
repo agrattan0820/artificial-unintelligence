@@ -48,11 +48,33 @@ export function getSocketHandshakeAuth(socket: {
     return {};
   }
 
+  const userId =
+    typeof auth.userId === "string" && auth.userId !== ""
+      ? auth.userId
+      : undefined;
+  const roomCode =
+    typeof auth.roomCode === "string" && auth.roomCode !== ""
+      ? auth.roomCode
+      : undefined;
+  const gameId =
+    typeof auth.gameId === "string" && auth.gameId !== ""
+      ? auth.gameId
+      : undefined;
+
   return {
-    userId: typeof auth.userId === "string" ? auth.userId : undefined,
-    roomCode: typeof auth.roomCode === "string" ? auth.roomCode : undefined,
-    gameId: typeof auth.gameId === "string" ? auth.gameId : undefined,
+    ...(userId === undefined ? {} : { userId }),
+    ...(roomCode === undefined ? {} : { roomCode }),
+    ...(gameId === undefined ? {} : { gameId }),
   };
+}
+
+export function getJoinedRoomCodes(socket: {
+  id: string;
+  rooms: Iterable<string>;
+}): string[] {
+  return [...socket.rooms].filter(
+    (roomCode) => roomCode !== socket.id && roomCode !== "",
+  );
 }
 
 export function getCookieValue(

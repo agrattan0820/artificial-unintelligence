@@ -252,6 +252,40 @@ describeIntegration("socket.io integration", () => {
     await expect(roomState).resolves.toMatchObject({ code: roomCode });
   });
 
+  test("removes a player who joined through connectToRoom with an empty handshake room", async () => {
+    const currentApp = requireApp();
+    const { guestId, guestSession } = requireUsers();
+    const { getRoom } = await import("../services/room.service");
+    const client = connectPlayer({
+      url: currentApp.url,
+      userId: guestId,
+      sessionToken: guestSession,
+      roomCode: "",
+    });
+    clients.push(client);
+
+    const roomState = waitForEvent<{ code: string }>(client, "roomState");
+    client.on("connect", () => {
+      client.emit("connectToRoom", { code: roomCode, userId: guestId });
+    });
+    await expect(roomState).resolves.toMatchObject({ code: roomCode });
+
+    client.disconnect();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
+
+    const roomAfterGrace = await getRoom({ code: roomCode });
+    expect(
+      roomAfterGrace?.players.some((player) => player.id === guestId),
+    ).toBe(false);
+
+    await db
+      .insert(usersToRooms)
+      .values({ userId: guestId, roomCode })
+      .onConflictDoNothing();
+  });
+
   test("resyncs the room snapshot after reconnect", async () => {
     const currentApp = requireApp();
     const { guestId, guestSession } = requireUsers();
@@ -328,6 +362,91 @@ describeIntegration("socket.io integration", () => {
     expect(
       roomAfterGrace?.players.some((player) => player.id === guestId),
     ).toBe(true);
+  });
+
+  test("removes a player immediately when they leave the room", async () => {
+    const currentApp = requireApp();
+    const { guestId, guestSession } = requireUsers();
+    const { getRoom } = await import("../services/room.service");
+
+    const client = connectPlayer({
+      url: currentApp.url,
+      userId: guestId,
+      sessionToken: guestSession,
+      roomCode,
+    });
+    clients.push(client);
+    await waitForEvent(client, "roomState");
+
+    client.emit("leaveRoom", { code: roomCode, userId: guestId });
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 80);
+    });
+
+    const roomAfterLeave = await getRoom({ code: roomCode });
+    expect(
+      roomAfterLeave?.players.some((player) => player.id === guestId),
+    ).toBe(false);
+
+    client.disconnect();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300);
+    });
+
+    const roomAfterDisconnect = await getRoom({ code: roomCode });
+    expect(
+      roomAfterDisconnect?.players.some((player) => player.id === guestId),
+    ).toBe(false);
+
+    await db
+      .insert(usersToRooms)
+      .values({ userId: guestId, roomCode })
+      .onConflictDoNothing();
+  });
+
+  test("does not restore membership when a reconnecting player leaves during grace", async () => {
+    const currentApp = requireApp();
+    const { guestId, guestSession } = requireUsers();
+    const { getRoom } = await import("../services/room.service");
+
+    const client = connectPlayer({
+      url: currentApp.url,
+      userId: guestId,
+      sessionToken: guestSession,
+      roomCode,
+    });
+    clients.push(client);
+    await waitForEvent(client, "roomState");
+    client.disconnect();
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+
+    const reconnected = connectPlayer({
+      url: currentApp.url,
+      userId: guestId,
+      sessionToken: guestSession,
+      roomCode,
+    });
+    clients.push(reconnected);
+    await waitForEvent(reconnected, "roomState");
+    reconnected.emit("leaveRoom", { code: roomCode, userId: guestId });
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
+
+    const roomAfterLeave = await getRoom({ code: roomCode });
+    expect(
+      roomAfterLeave?.players.some((player) => player.id === guestId),
+    ).toBe(false);
+
+    await db
+      .insert(usersToRooms)
+      .values({ userId: guestId, roomCode })
+      .onConflictDoNothing();
   });
 
   test("removes a player after the grace period expires", async () => {

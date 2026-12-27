@@ -5,7 +5,15 @@ import { getRoom, joinRoom } from "../services/room.service";
 import { getSocketHandshakeAuth, handleSocketError } from "../utils";
 import { parseConnectToRoom, parseLeaveRoom } from "../parse";
 import { cancelRoomDisconnect } from "./connection.handler";
-import { releaseRoomMembership } from "../helpers/room-membership";
+import {
+  markRoomLeft,
+  markRoomMember,
+  withRoomPresence,
+} from "../helpers/disconnect-grace";
+import {
+  releaseRoomMembership,
+  resolveActiveGameId,
+} from "../helpers/room-membership";
 
 function requireHandshakeUser(
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
@@ -45,6 +53,7 @@ export function roomSocketHandlers(
       }
 
       cancelRoomDisconnect(userId, code);
+      await socket.join(code);
 
       if (!playerInRoom) {
         await joinRoom({ userId: userId, code });
@@ -55,7 +64,6 @@ export function roomSocketHandlers(
         throw new Error("Unable to get room info after join");
       }
 
-      await socket.join(code);
       io.to(code).emit("roomState", roomInfo);
     } catch (error) {
       if (error instanceof Error) handleSocketError(error, socket, code);
@@ -68,22 +76,30 @@ export function roomSocketHandlers(
       const { userId: payloadUserId, code: roomCode } = parseLeaveRoom(payload);
       code = roomCode;
       const userId = requireHandshakeUser(socket, payloadUserId);
-      cancelRoomDisconnect(userId, roomCode);
 
-      const { gameId } = getSocketHandshakeAuth(socket);
-      const roomInfo = await releaseRoomMembership({
-        userId,
-        roomCode: code,
-        ...(gameId === undefined ? {} : { gameId }),
+      markRoomLeft(userId, roomCode);
+
+      await withRoomPresence(userId, roomCode, async () => {
+        try {
+          const resolvedGameId = await resolveActiveGameId(roomCode);
+          const roomInfo = await releaseRoomMembership({
+            userId,
+            roomCode,
+            ...(resolvedGameId === undefined ? {} : { gameId: resolvedGameId }),
+          });
+
+          await socket.leave(roomCode);
+
+          if (!roomInfo) {
+            return;
+          }
+
+          socket.to(roomCode).emit("roomState", roomInfo);
+        } catch (error) {
+          markRoomMember(userId, roomCode);
+          throw error;
+        }
       });
-
-      await socket.leave(code);
-
-      if (!roomInfo) {
-        return;
-      }
-
-      socket.to(code).emit("roomState", roomInfo);
     } catch (error) {
       if (error instanceof Error) handleSocketError(error, socket, code);
     }

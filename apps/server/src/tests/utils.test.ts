@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { getRandomInt, shuffleArray } from "../helpers/random";
-import { getSocketHandshakeAuth } from "../utils";
+import { getJoinedRoomCodes, getSocketHandshakeAuth } from "../utils";
 
 describe("randomInt", () => {
   test("expects random integer to be greater than or equal to 0 and less than 100", () => {
@@ -56,5 +56,32 @@ describe("getSocketHandshakeAuth", () => {
         handshake: { auth: "nope" },
       }),
     ).toEqual({});
+  });
+
+  test("treats empty handshake ids as missing", () => {
+    expect(
+      getSocketHandshakeAuth({
+        handshake: {
+          auth: {
+            userId: "user-1",
+            roomCode: "",
+            gameId: "",
+          },
+        },
+      }),
+    ).toEqual({
+      userId: "user-1",
+    });
+  });
+});
+
+describe("getJoinedRoomCodes", () => {
+  test("returns joined rooms without the socket id", () => {
+    expect(
+      getJoinedRoomCodes({
+        id: "socket-1",
+        rooms: ["socket-1", "abcd1234", ""],
+      }),
+    ).toEqual(["abcd1234"]);
   });
 });

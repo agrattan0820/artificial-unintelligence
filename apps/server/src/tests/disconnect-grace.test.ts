@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, jest, test } from "@jest/globals";
 
 import {
-  cancelPendingDisconnect,
   clearAllPendingDisconnects,
   getDisconnectGraceMs,
+  hasLeftRoom,
+  markRoomLeft,
+  markRoomMember,
   schedulePendingDisconnect,
 } from "../helpers/disconnect-grace";
 
@@ -42,7 +44,6 @@ describe("disconnect grace period", () => {
       setTimeout(resolve, 40);
     });
     expect(onExpire).toHaveBeenCalledTimes(1);
-    expect(cancelPendingDisconnect("user-1", "room-1")).toBe(false);
   });
 
   test("cancels a pending disconnect when the same user reconnects", () => {
@@ -56,20 +57,19 @@ describe("disconnect grace period", () => {
       onExpire,
     });
 
-    expect(cancelPendingDisconnect("user-1", "room-1")).toBe(true);
+    markRoomMember("user-1", "room-1");
     jest.advanceTimersByTime(100);
     expect(onExpire).not.toHaveBeenCalled();
-    expect(cancelPendingDisconnect("user-1", "room-1")).toBe(false);
   });
 
   test("keeps an in-flight finalize cancellable until it finishes", async () => {
     let releaseFinalize: (() => void) | undefined;
     let sawCancelled = false;
     const onExpire = jest.fn(
-      (isCancelled: () => boolean) =>
+      (status: { isCancelled: () => boolean }) =>
         new Promise<void>((resolve) => {
           releaseFinalize = () => {
-            sawCancelled = isCancelled();
+            sawCancelled = status.isCancelled();
             resolve();
           };
         }),
@@ -86,14 +86,84 @@ describe("disconnect grace period", () => {
       setTimeout(resolve, 40);
     });
     expect(onExpire).toHaveBeenCalledTimes(1);
-    expect(cancelPendingDisconnect("user-1", "room-1")).toBe(true);
+    markRoomMember("user-1", "room-1");
 
     releaseFinalize?.();
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });
     expect(sawCancelled).toBe(true);
-    expect(cancelPendingDisconnect("user-1", "room-1")).toBe(false);
+  });
+
+  test("does not treat an intentional leave as a reconnect during finalize", async () => {
+    let releaseFinalize: (() => void) | undefined;
+    let sawCancelled = true;
+    let sawLeft = false;
+    const onExpire = jest.fn(
+      (status: { isCancelled: () => boolean; hasLeft: () => boolean }) =>
+        new Promise<void>((resolve) => {
+          releaseFinalize = () => {
+            sawCancelled = status.isCancelled();
+            sawLeft = status.hasLeft();
+            resolve();
+          };
+        }),
+    );
+
+    schedulePendingDisconnect({
+      userId: "user-1",
+      roomCode: "room-1",
+      graceMs: 20,
+      onExpire,
+    });
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 40);
+    });
+    expect(onExpire).toHaveBeenCalledTimes(1);
+
+    markRoomLeft("user-1", "room-1");
+    expect(hasLeftRoom("user-1", "room-1")).toBe(true);
+
+    releaseFinalize?.();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(sawCancelled).toBe(false);
+    expect(sawLeft).toBe(true);
+  });
+
+  test("does not schedule grace after an intentional leave", () => {
+    jest.useFakeTimers();
+    const onExpire = jest.fn(() => undefined);
+
+    markRoomLeft("user-1", "room-1");
+    schedulePendingDisconnect({
+      userId: "user-1",
+      roomCode: "room-1",
+      graceMs: 50,
+      onExpire,
+    });
+
+    jest.advanceTimersByTime(100);
+    expect(onExpire).not.toHaveBeenCalled();
+  });
+
+  test("lets a later join clear an intentional leave", () => {
+    jest.useFakeTimers();
+    const onExpire = jest.fn(() => undefined);
+
+    markRoomLeft("user-1", "room-1");
+    markRoomMember("user-1", "room-1");
+    schedulePendingDisconnect({
+      userId: "user-1",
+      roomCode: "room-1",
+      graceMs: 50,
+      onExpire,
+    });
+
+    jest.advanceTimersByTime(100);
+    expect(onExpire).toHaveBeenCalledTimes(1);
   });
 
   test("clears outstanding timers so shutdown does not hang", () => {
