@@ -5,7 +5,8 @@ import * as Sentry from "@sentry/nextjs";
 
 import ErrorScreen from "@ai/components/error-screen";
 
-export default function Error({ error }: { error: Error; reset: () => void }) {
+export default function Error(props: { error: Error; reset: () => void }) {
+  const { error } = props;
   useEffect(() => {
     console.error(error);
     Sentry.captureException(error);

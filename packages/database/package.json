@@ -25,9 +25,9 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-custom": "workspace:*",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.3",
     "tsconfig": "workspace:*",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "5.9.3"
   }
 }

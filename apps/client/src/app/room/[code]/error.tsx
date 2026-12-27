@@ -6,7 +6,8 @@ import { useParams } from "next/navigation";
 
 import ErrorScreen from "@ai/components/error-screen";
 
-export default function Error({ error }: { error: Error; reset: () => void }) {
+export default function Error(props: { error: Error; reset: () => void }) {
+  const { error } = props;
   const params = useParams();
 
   useEffect(() => {
