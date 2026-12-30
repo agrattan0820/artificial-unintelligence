@@ -6,11 +6,19 @@ import {
   isSentryEnabled,
 } from "../sentry-environment";
 
+const railwayProduction = {
+  SENTRY_DSN: "https://example.ingest.sentry.io/1",
+  NODE_ENV: "production",
+  RAILWAY_PROJECT_ID: "synthetic-project",
+  RAILWAY_ENVIRONMENT_NAME: "production",
+};
+
 describe("server Sentry environment gating", () => {
-  test("disables Sentry for local, test, and E2E runs even when NODE_ENV is production", () => {
+  test("disables Sentry for local, test, and E2E runs even when a DSN is present", () => {
     expect(
       isSentryEnabled({
         NODE_ENV: "production",
+        SENTRY_DSN: "https://example.ingest.sentry.io/1",
       }),
     ).toBe(false);
     expect(
@@ -22,6 +30,7 @@ describe("server Sentry environment gating", () => {
     expect(
       isSentryEnabled({
         NODE_ENV: "test",
+        SENTRY_DSN: "https://example.ingest.sentry.io/1",
         RAILWAY_PROJECT_ID: "synthetic-project",
       }),
     ).toBe(false);
@@ -30,56 +39,74 @@ describe("server Sentry environment gating", () => {
       getSentryInitOptions({
         NODE_ENV: "production",
         E2E_TESTING: "true",
+        SENTRY_DSN: "https://example.ingest.sentry.io/1",
         RAILWAY_ENVIRONMENT_NAME: "production",
         RAILWAY_PROJECT_ID: "synthetic-project",
       }),
     ).toEqual({
+      dsn: "https://example.ingest.sentry.io/1",
       enabled: false,
       environment: "test",
     });
   });
 
-  test("enables Sentry on Railway and tags environments unambiguously", () => {
+  test("does not enable Sentry from SENTRY_ENABLED=true outside Railway", () => {
     expect(
-      getSentryInitOptions({
+      isSentryEnabled({
+        SENTRY_ENABLED: "true",
+        SENTRY_DSN: "https://example.ingest.sentry.io/1",
+        NODE_ENV: "production",
+      }),
+    ).toBe(false);
+  });
+
+  test("stays disabled on Railway when the deployment DSN is missing", () => {
+    expect(
+      isSentryEnabled({
         NODE_ENV: "production",
         RAILWAY_PROJECT_ID: "synthetic-project",
         RAILWAY_ENVIRONMENT_NAME: "production",
       }),
-    ).toEqual({
+    ).toBe(false);
+  });
+
+  test("enables Sentry on Railway and tags environments unambiguously", () => {
+    expect(getSentryInitOptions(railwayProduction)).toEqual({
+      dsn: "https://example.ingest.sentry.io/1",
       enabled: true,
       environment: "railway-production",
     });
 
     expect(
       getSentryInitOptions({
+        SENTRY_DSN: "https://example.ingest.sentry.io/1",
         NODE_ENV: "production",
         RAILWAY_PROJECT_ID: "synthetic-project",
         RAILWAY_ENVIRONMENT_NAME: "dev",
       }),
     ).toEqual({
+      dsn: "https://example.ingest.sentry.io/1",
       enabled: true,
       environment: "railway-dev",
     });
   });
 
-  test("honors explicit Sentry environment and enable flags", () => {
+  test("honors the Sentry kill switch and explicit environment tags", () => {
     expect(
       getSentryInitOptions({
-        SENTRY_ENABLED: "true",
+        ...railwayProduction,
         SENTRY_ENVIRONMENT: "staging",
-        NODE_ENV: "production",
       }),
     ).toEqual({
+      dsn: "https://example.ingest.sentry.io/1",
       enabled: true,
       environment: "staging",
     });
 
     expect(
       isSentryEnabled({
+        ...railwayProduction,
         SENTRY_ENABLED: "false",
-        RAILWAY_ENVIRONMENT_NAME: "production",
-        RAILWAY_PROJECT_ID: "synthetic-project",
       }),
     ).toBe(false);
   });

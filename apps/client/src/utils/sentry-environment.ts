@@ -4,6 +4,8 @@
  * onto NEXT_PUBLIC_* so client, server, and edge Sentry stay in agreement.
  */
 export type SentryEnv = {
+  SENTRY_DSN?: string | undefined;
+  NEXT_PUBLIC_SENTRY_DSN?: string | undefined;
   SENTRY_ENABLED?: string | undefined;
   NEXT_PUBLIC_SENTRY_ENABLED?: string | undefined;
   SENTRY_ENVIRONMENT?: string | undefined;
@@ -34,6 +36,12 @@ function assignEnvValue(
 function readRuntimeEnv(): SentryEnv {
   const env: SentryEnv = {};
 
+  assignEnvValue(env, "SENTRY_DSN", process.env.SENTRY_DSN);
+  assignEnvValue(
+    env,
+    "NEXT_PUBLIC_SENTRY_DSN",
+    process.env.NEXT_PUBLIC_SENTRY_DSN,
+  );
   assignEnvValue(
     env,
     "SENTRY_ENABLED",
@@ -85,15 +93,8 @@ function readRuntimeEnv(): SentryEnv {
   return env;
 }
 
-function explicitEnableFlag(env: SentryEnv): boolean | undefined {
-  const value = env.SENTRY_ENABLED ?? env.NEXT_PUBLIC_SENTRY_ENABLED;
-  if (value === "true") {
-    return true;
-  }
-  if (value === "false") {
-    return false;
-  }
-  return undefined;
+function sentryDsn(env: SentryEnv): string | undefined {
+  return firstDefined(env.NEXT_PUBLIC_SENTRY_DSN, env.SENTRY_DSN);
 }
 
 export function getSentryEnvironment(
@@ -121,9 +122,8 @@ export function getSentryEnvironment(
 }
 
 export function isSentryEnabled(env: SentryEnv = readRuntimeEnv()): boolean {
-  const explicit = explicitEnableFlag(env);
-  if (explicit !== undefined) {
-    return explicit;
+  if ((env.SENTRY_ENABLED ?? env.NEXT_PUBLIC_SENTRY_ENABLED) === "false") {
+    return false;
   }
 
   if (
@@ -134,12 +134,19 @@ export function isSentryEnabled(env: SentryEnv = readRuntimeEnv()): boolean {
     return false;
   }
 
+  if (!sentryDsn(env)) {
+    return false;
+  }
+
   const vercelEnv = env.VERCEL_ENV ?? env.NEXT_PUBLIC_VERCEL_ENV;
   return vercelEnv === "production" || vercelEnv === "preview";
 }
 
 export function getSentryInitOptions(env: SentryEnv = readRuntimeEnv()) {
+  const dsn = sentryDsn(env);
+
   return {
+    ...(dsn ? { dsn } : {}),
     enabled: isSentryEnabled(env),
     environment: getSentryEnvironment(env),
   };

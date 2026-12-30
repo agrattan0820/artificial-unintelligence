@@ -1,4 +1,5 @@
 export type SentryEnv = {
+  SENTRY_DSN?: string | undefined;
   SENTRY_ENABLED?: string | undefined;
   SENTRY_ENVIRONMENT?: string | undefined;
   E2E_TESTING?: string | undefined;
@@ -21,6 +22,7 @@ function assignEnvValue(
 function readRuntimeEnv(): SentryEnv {
   const env: SentryEnv = {};
 
+  assignEnvValue(env, "SENTRY_DSN", process.env.SENTRY_DSN);
   assignEnvValue(env, "SENTRY_ENABLED", process.env.SENTRY_ENABLED);
   assignEnvValue(env, "SENTRY_ENVIRONMENT", process.env.SENTRY_ENVIRONMENT);
   assignEnvValue(env, "E2E_TESTING", process.env.E2E_TESTING);
@@ -34,16 +36,6 @@ function readRuntimeEnv(): SentryEnv {
   assignEnvValue(env, "RAILWAY_PROJECT_ID", process.env.RAILWAY_PROJECT_ID);
 
   return env;
-}
-
-function explicitEnableFlag(env: SentryEnv): boolean | undefined {
-  if (env.SENTRY_ENABLED === "true") {
-    return true;
-  }
-  if (env.SENTRY_ENABLED === "false") {
-    return false;
-  }
-  return undefined;
 }
 
 function railwayEnvironmentName(env: SentryEnv): string | undefined {
@@ -70,12 +62,15 @@ export function getSentryEnvironment(
 }
 
 export function isSentryEnabled(env: SentryEnv = readRuntimeEnv()): boolean {
-  const explicit = explicitEnableFlag(env);
-  if (explicit !== undefined) {
-    return explicit;
+  if (env.SENTRY_ENABLED === "false") {
+    return false;
   }
 
   if (env.E2E_TESTING === "true" || env.NODE_ENV === "test") {
+    return false;
+  }
+
+  if (!env.SENTRY_DSN) {
     return false;
   }
 
@@ -84,6 +79,7 @@ export function isSentryEnabled(env: SentryEnv = readRuntimeEnv()): boolean {
 
 export function getSentryInitOptions(env: SentryEnv = readRuntimeEnv()) {
   return {
+    ...(env.SENTRY_DSN ? { dsn: env.SENTRY_DSN } : {}),
     enabled: isSentryEnabled(env),
     environment: getSentryEnvironment(env),
   };
