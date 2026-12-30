@@ -20,7 +20,9 @@ describe("client Sentry environment gating", () => {
         NEXT_PUBLIC_SENTRY_DSN: "https://example.ingest.sentry.io/2",
       }),
     ).toBe(false);
-    expect(getSentryEnvironment({ NODE_ENV: "production" })).toBe("development");
+    expect(getSentryEnvironment({ NODE_ENV: "production" })).toBe(
+      "development",
+    );
 
     expect(
       isSentryEnabled({
