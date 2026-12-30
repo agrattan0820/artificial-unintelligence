@@ -26,7 +26,6 @@
         "NEXTAUTH_URL",
         "VERCEL_ENV",
         "SENTRY_AUTH_TOKEN",
-        "SENTRY_DSN",
         "SENTRY_ENABLED",
         "SENTRY_ENVIRONMENT",
         "NEXT_PUBLIC_SENTRY_DSN",

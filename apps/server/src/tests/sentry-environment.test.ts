@@ -1,12 +1,9 @@
 import { describe, expect, test } from "@jest/globals";
 
 import {
-  getSentryDsn,
   getSentryEnvironment,
   getSentryInitOptions,
-  isLocalSentryHost,
   isSentryEnabled,
-  shouldDropSentryEvent,
 } from "../sentry-environment";
 
 const railwayProduction = {
@@ -17,7 +14,7 @@ const railwayProduction = {
 };
 
 describe("server Sentry environment gating", () => {
-  test("disables Sentry for local, test, CI, and sandbox runs even when NODE_ENV is production and a DSN is present", () => {
+  test("disables Sentry for local, test, and E2E runs even when a DSN is present", () => {
     expect(
       isSentryEnabled({
         NODE_ENV: "production",
@@ -50,8 +47,6 @@ describe("server Sentry environment gating", () => {
       dsn: "https://example.ingest.sentry.io/1",
       enabled: false,
       environment: "test",
-      beforeSend: expect.any(Function),
-      beforeSendTransaction: expect.any(Function),
     });
   });
 
@@ -65,8 +60,7 @@ describe("server Sentry environment gating", () => {
     ).toBe(false);
   });
 
-  test("requires a deployment DSN and does not treat a missing DSN as enabled", () => {
-    expect(getSentryDsn({})).toBeUndefined();
+  test("stays disabled on Railway when the deployment DSN is missing", () => {
     expect(
       isSentryEnabled({
         NODE_ENV: "production",
@@ -81,8 +75,6 @@ describe("server Sentry environment gating", () => {
       dsn: "https://example.ingest.sentry.io/1",
       enabled: true,
       environment: "railway-production",
-      beforeSend: expect.any(Function),
-      beforeSendTransaction: expect.any(Function),
     });
 
     expect(
@@ -96,8 +88,6 @@ describe("server Sentry environment gating", () => {
       dsn: "https://example.ingest.sentry.io/1",
       enabled: true,
       environment: "railway-dev",
-      beforeSend: expect.any(Function),
-      beforeSendTransaction: expect.any(Function),
     });
   });
 
@@ -111,8 +101,6 @@ describe("server Sentry environment gating", () => {
       dsn: "https://example.ingest.sentry.io/1",
       enabled: true,
       environment: "staging",
-      beforeSend: expect.any(Function),
-      beforeSendTransaction: expect.any(Function),
     });
 
     expect(
@@ -120,53 +108,6 @@ describe("server Sentry environment gating", () => {
         ...railwayProduction,
         SENTRY_ENABLED: "false",
       }),
-    ).toBe(false);
-  });
-});
-
-describe("server Sentry event filtering", () => {
-  test("recognizes localhost and loopback hosts", () => {
-    expect(isLocalSentryHost("http://127.0.0.1:44893/account")).toBe(true);
-    expect(isLocalSentryHost("localhost:3000")).toBe(true);
-    expect(isLocalSentryHost("http://[::1]:8080/ping")).toBe(true);
-    expect(isLocalSentryHost("https://www.artificialunintelligence.gg/")).toBe(
-      false,
-    );
-  });
-
-  test("drops localhost, sandbox, and non-Railway events", () => {
-    expect(
-      shouldDropSentryEvent(
-        { request: { url: "http://127.0.0.1:3999/generations" } },
-        railwayProduction,
-      ),
-    ).toBe(true);
-    expect(
-      shouldDropSentryEvent(
-        { server_name: "pod-e8af7bcc-e810-401e-a1c9-1c7c881dd52e" },
-        railwayProduction,
-      ),
-    ).toBe(true);
-    expect(
-      shouldDropSentryEvent(
-        { request: { url: "https://api.artificialunintelligence.gg/" } },
-        {
-          NODE_ENV: "production",
-          SENTRY_DSN: "https://example.ingest.sentry.io/1",
-        },
-      ),
-    ).toBe(true);
-  });
-
-  test("keeps Railway events from deployed hosts", () => {
-    expect(
-      shouldDropSentryEvent(
-        {
-          server_name: "a38732749dd8",
-          request: { url: "https://api.artificialunintelligence.gg/generate" },
-        },
-        railwayProduction,
-      ),
     ).toBe(false);
   });
 });
