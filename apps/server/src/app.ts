@@ -1,3 +1,4 @@
+import "./instrument";
 import { pingDatabase } from "database";
 import { buildServer } from "./server";
 

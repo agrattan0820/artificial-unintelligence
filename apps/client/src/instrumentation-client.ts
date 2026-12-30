@@ -8,10 +8,7 @@ import { getSentryInitOptions } from "@ai/utils/sentry-environment";
 const sentry = getSentryInitOptions();
 
 Sentry.init({
-  dsn: "https://a2ba8b67a2b34a83a517773ed9ff1567@o4505598670209024.ingest.sentry.io/4505598672175104",
-
-  enabled: sentry.enabled,
-  environment: sentry.environment,
+  ...sentry,
 
   // Adds request headers and IP for users, for more info visit:
   // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#sendDefaultPii
