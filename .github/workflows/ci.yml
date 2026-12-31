@@ -44,6 +44,23 @@ jobs:
    - name: 👷 Install dependencies
      run: pnpm install
 
+   - name: 🛢 Check drizzle migrations
+     env:
+      DATABASE_URL: postgresql://drizzle:drizzle@127.0.0.1:5432/drizzle
+     run: |
+      pnpm --filter database db:generate
+      drift="$(git status --porcelain -- packages/database/drizzle)"
+      if [ -n "$drift" ]; then
+       echo "drizzle-kit generate left changes in packages/database/drizzle"
+       echo "$drift"
+       git --no-pager diff -- packages/database/drizzle
+       git ls-files --others --exclude-standard -- packages/database/drizzle | while IFS= read -r file; do
+        echo "untracked: $file"
+        cat "$file"
+       done
+       exit 1
+      fi
+
    # - name: 📀 Install Playwright Browsers
    #   run: npx playwright install --with-deps
 

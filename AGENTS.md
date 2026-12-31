@@ -127,6 +127,10 @@ Core tables: `users`, `rooms`, `games`, `questions`, `generations`, `votes`
 - Players submit generations (AI images) for questions
 - Other players vote on generations in face-offs
 
+## Database migrations
+
+Never hand-write migration SQL, snapshots, or journal entries. Schema changes come from `pnpm drizzle-kit generate --name <name>`, data-only migrations from `drizzle-kit generate --custom --name <name>`, and applied migrations 0000+ are never edited. CI enforces this.
+
 ## Environment Variables
 
 **Server (.env):**
