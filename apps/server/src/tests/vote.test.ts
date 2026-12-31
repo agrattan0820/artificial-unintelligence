@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { describe, expect, test } from "@jest/globals";
+import { describe, expect, test } from "vitest";
 import type { Generation } from "database";
 
 import { calculateVotePoints, createVoteMap } from "../helpers/votes";
