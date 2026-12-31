@@ -741,7 +741,7 @@ describeIntegration("socket.io integration", () => {
     await expect(votedPlayers).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          user: expect.objectContaining({ id: playerIds[2] }),
+          user: { id: playerIds[2] ?? "" },
         }),
       ]),
     );
