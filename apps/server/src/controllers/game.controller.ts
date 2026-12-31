@@ -4,6 +4,7 @@ import {
   getGamePageInfo,
   getLeaderboardById,
 } from "../services/game.service";
+import { buildRoomSnapshot } from "../services/room-snapshot";
 import { parsePositiveInt } from "../parse";
 
 export async function getGameInfoController(
@@ -27,8 +28,9 @@ export async function getGameInfoController(
       game: initialGameInfo.game,
       players: initialGameInfo.players,
     });
+    const snapshot = await buildRoomSnapshot(gameId);
 
-    res.status(200).send(gamePageInfo);
+    res.status(200).send({ ...gamePageInfo, snapshot });
   } catch (error) {
     next(error);
   }

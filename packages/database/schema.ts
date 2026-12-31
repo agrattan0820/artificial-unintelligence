@@ -201,3 +201,47 @@ export type NewVote = typeof votes.$inferInsert;
 
 export type UserGame = typeof usersToGames.$inferSelect;
 export type NewUserGame = typeof games.$inferInsert;
+
+export type RoomPhase =
+  | "connectingToMainframe"
+  | "connectionEstablished"
+  | "prompt"
+  | "promptSubmitted"
+  | "promptDone"
+  | "faceOff"
+  | "faceOffResults"
+  | "nextRound"
+  | "winnerLeadUp"
+  | "winner"
+  | "leaderboard";
+
+type RoomSnapshotBase = {
+  version: number;
+  gameId: number;
+  roomCode: string;
+  players: { id: string; nickname: string; score: number }[];
+  round: number;
+  questionIdx: number;
+  phaseEndsAt: string | null;
+};
+
+export type RoomSnapshot = RoomSnapshotBase &
+  (
+    | { phase: Exclude<RoomPhase, "faceOff" | "faceOffResults"> }
+    | {
+        phase: "faceOff" | "faceOffResults";
+        faceOff: {
+          questionId: number;
+          questionText: string;
+          player1Id: string;
+          player2Id: string;
+          generations: {
+            id: number;
+            userId: string;
+            text: string;
+            imageUrl: string;
+          }[];
+          votes: { userId: string; generationId: number }[];
+        };
+      }
+  );
