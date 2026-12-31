@@ -11,6 +11,7 @@ import { getFaceOffs, getLeaderboardById } from "@ai/utils/queries";
 import {
   parseGameId,
   parseRoomInfo,
+  getCurrentFaceOffQuestionId,
   parseServerEvent,
   parseSubmittedPlayers,
   parseUserVoteList,
@@ -143,11 +144,12 @@ export default function Game({ gameInfo, session }: GameProps) {
     !faceOffsLoading && faceOffs && faceOffs.length > 0
       ? faceOffs[state.context.questionIdx]
       : undefined;
-  const currentQuestionId =
-    currFaceOffQuestion?.question.id ??
-    gameInfo.questions.filter((question) => question.round === round)[
-      state.context.questionIdx
-    ]?.id;
+  const currentQuestionId = getCurrentFaceOffQuestionId({
+    faceOffQuestionId: currFaceOffQuestion?.question.id,
+    questions: gameInfo.questions,
+    round,
+    questionIdx: state.context.questionIdx,
+  });
 
   // Receive state changes from server
   const handleServerEvent = useCallback(

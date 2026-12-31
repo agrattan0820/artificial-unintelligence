@@ -1,6 +1,10 @@
 import { describe, expect, test } from "@jest/globals";
 
-import { parseServerEvent, shouldApplyServerEvent } from "./parse";
+import {
+  getCurrentFaceOffQuestionId,
+  parseServerEvent,
+  shouldApplyServerEvent,
+} from "./parse";
 
 describe("parseServerEvent", () => {
   test("parses generation NEXT events", () => {
@@ -48,5 +52,22 @@ describe("shouldApplyServerEvent", () => {
         currentQuestionId: 12,
       }),
     ).toBe(false);
+  });
+});
+
+describe("getCurrentFaceOffQuestionId", () => {
+  test("falls back to question-id order while face-offs are loading", () => {
+    expect(
+      getCurrentFaceOffQuestionId({
+        faceOffQuestionId: undefined,
+        questions: [
+          { id: 20, round: 1 },
+          { id: 3, round: 1 },
+          { id: 11, round: 1 },
+        ],
+        round: 1,
+        questionIdx: 0,
+      }),
+    ).toBe(3);
   });
 });
