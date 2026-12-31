@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { afterAll, describe, expect, test } from "@jest/globals";
+import { afterAll, describe, expect, test } from "vitest";
 import {
   db,
   games,
