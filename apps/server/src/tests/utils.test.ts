@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { getRandomInt, shuffleArray } from "../helpers/random";
-import { parsePersistedGamePhase, requireHandshakeUserId } from "../utils";
+import { requireHandshakeUserId } from "../utils";
 
 describe("randomInt", () => {
   test("expects random integer to be greater than or equal to 0 and less than 100", () => {
@@ -39,26 +39,5 @@ describe("requireHandshakeUserId", () => {
         "other-user",
       ),
     ).toThrow("Unauthorized");
-  });
-});
-
-describe("parsePersistedGamePhase", () => {
-  test("reads face-off phase and question index from a persisted snapshot", () => {
-    expect(
-      parsePersistedGamePhase(
-        JSON.stringify({
-          status: "active",
-          value: "faceOff",
-          context: { round: 1, playerCount: 5, questionIdx: 0 },
-        }),
-      ),
-    ).toEqual({ value: "faceOff", round: 1, questionIdx: 0 });
-  });
-
-  test("returns null for an unreadable snapshot", () => {
-    expect(parsePersistedGamePhase("FACE_OFF")).toBeNull();
-    expect(
-      parsePersistedGamePhase(JSON.stringify({ value: "faceOff" })),
-    ).toBeNull();
   });
 });

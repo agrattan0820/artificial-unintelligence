@@ -138,7 +138,6 @@ describeVoteIntegration("recordFaceOffVote", () => {
       });
       expect(retry.duplicate).toBe(true);
       expect(retry.completed).toBe(false);
-      expect(retry.advance).toBe(false);
       expect(retry.questionVotes).toHaveLength(first.questionVotes.length);
     } finally {
       await fixture.cleanup();
@@ -159,8 +158,6 @@ describeVoteIntegration("recordFaceOffVote", () => {
       });
       expect(retry.duplicate).toBe(true);
       expect(retry.completed).toBe(true);
-      expect(retry.current).toBe(true);
-      expect(retry.advance).toBe(true);
       const scores = await db
         .select()
         .from(usersToGames)
@@ -168,95 +165,6 @@ describeVoteIntegration("recordFaceOffVote", () => {
       expect(
         scores.find((score) => score.userId === fixture.players[0])?.points,
       ).toBe(1000);
-    } finally {
-      await fixture.cleanup();
-    }
-  });
-
-  test("replays completion while the room is still on face-off results", async () => {
-    const fixture = await createVoteFixture();
-    const lastVoter = fixture.voters[2];
-    if (!lastVoter) throw new Error("Missing fixture players");
-    try {
-      for (const userId of fixture.voters) {
-        await recordFaceOffVote({ ...fixture.vote, userId });
-      }
-      await db
-        .update(games)
-        .set({
-          state: persistedGameState({
-            value: "faceOffResults",
-            questionIdx: 0,
-          }),
-        })
-        .where(eq(games.id, fixture.vote.gameId));
-      const retry = await recordFaceOffVote({
-        ...fixture.vote,
-        userId: lastVoter,
-      });
-      expect(retry.duplicate).toBe(true);
-      expect(retry.current).toBe(true);
-      expect(retry.advance).toBe(true);
-    } finally {
-      await fixture.cleanup();
-    }
-  });
-
-  test("does not advance a delayed duplicate after the face-off moved on", async () => {
-    const fixture = await createVoteFixture();
-    const lastVoter = fixture.voters[2];
-    if (!lastVoter) throw new Error("Missing fixture players");
-    try {
-      for (const userId of fixture.voters) {
-        await recordFaceOffVote({ ...fixture.vote, userId });
-      }
-      await db
-        .update(games)
-        .set({
-          state: persistedGameState({
-            value: "leaderboard",
-            questionIdx: 0,
-          }),
-        })
-        .where(eq(games.id, fixture.vote.gameId));
-      const retry = await recordFaceOffVote({
-        ...fixture.vote,
-        userId: lastVoter,
-      });
-      expect(retry.duplicate).toBe(true);
-      expect(retry.completed).toBe(true);
-      expect(retry.current).toBe(false);
-      expect(retry.advance).toBe(false);
-    } finally {
-      await fixture.cleanup();
-    }
-  });
-
-  test("does not advance a delayed duplicate of an earlier face-off question", async () => {
-    const fixture = await createVoteFixture();
-    const lastVoter = fixture.voters[2];
-    if (!lastVoter) throw new Error("Missing fixture players");
-    try {
-      for (const userId of fixture.voters) {
-        await recordFaceOffVote({ ...fixture.vote, userId });
-      }
-      await db
-        .update(games)
-        .set({
-          state: persistedGameState({
-            value: "faceOff",
-            questionIdx: 1,
-          }),
-        })
-        .where(eq(games.id, fixture.vote.gameId));
-      const retry = await recordFaceOffVote({
-        ...fixture.vote,
-        userId: lastVoter,
-      });
-      expect(retry.duplicate).toBe(true);
-      expect(retry.completed).toBe(true);
-      expect(retry.current).toBe(false);
-      expect(retry.advance).toBe(false);
     } finally {
       await fixture.cleanup();
     }
@@ -309,40 +217,21 @@ async function createVoteFixture() {
   await db.insert(rooms).values({ code: roomCode, hostId: players[0] });
   const [game] = await db
     .insert(games)
-    .values({
-      roomCode,
-      state: persistedGameState({ value: "faceOff", questionIdx: 0 }),
-      round: 1,
-    })
+    .values({ roomCode, state: "FACE_OFF", round: 1 })
     .returning();
   const [question] = await db
     .insert(questions)
     .values({ text: "Vote fixture prompt" })
     .returning();
-  const [nextQuestion] = await db
-    .insert(questions)
-    .values({ text: "Vote fixture next prompt" })
-    .returning();
-  if (!game || !question || !nextQuestion) {
-    throw new Error("Failed to create vote fixture");
-  }
+  if (!game || !question) throw new Error("Failed to create vote fixture");
 
-  await db.insert(questionsToGames).values([
-    {
-      questionId: question.id,
-      gameId: game.id,
-      round: 1,
-      player1: players[0],
-      player2: players[1],
-    },
-    {
-      questionId: nextQuestion.id,
-      gameId: game.id,
-      round: 1,
-      player1: players[0],
-      player2: players[1],
-    },
-  ]);
+  await db.insert(questionsToGames).values({
+    questionId: question.id,
+    gameId: game.id,
+    round: 1,
+    player1: players[0],
+    player2: players[1],
+  });
   await db
     .insert(usersToGames)
     .values(userIds.map((userId) => ({ userId, gameId: game.id })));
@@ -370,23 +259,7 @@ async function createVoteFixture() {
       await db.delete(users).where(inArray(users.id, userIds));
       await db.delete(games).where(eq(games.id, game.id));
       await db.delete(rooms).where(eq(rooms.code, roomCode));
-      await db
-        .delete(questions)
-        .where(inArray(questions.id, [question.id, nextQuestion.id]));
+      await db.delete(questions).where(eq(questions.id, question.id));
     },
   };
-}
-
-function persistedGameState({
-  value,
-  questionIdx,
-}: {
-  value: string;
-  questionIdx: number;
-}) {
-  return JSON.stringify({
-    status: "active",
-    value,
-    context: { round: 1, playerCount: 5, questionIdx },
-  });
 }

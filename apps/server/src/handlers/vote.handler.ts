@@ -21,22 +21,19 @@ export function voteSocketHandlers(
         return;
       }
 
-      const { questionVotes, duplicate, current, advance } =
-        await recordFaceOffVote({
-          gameId: data.gameId,
-          questionId: data.questionId,
-          userId,
-          generationId: data.generationId,
-        });
+      const { questionVotes, completed, duplicate } = await recordFaceOffVote({
+        gameId: data.gameId,
+        questionId: data.questionId,
+        userId,
+        generationId: data.generationId,
+      });
 
-      if (!duplicate || current) {
-        socket.emit("votedPlayers", questionVotes);
-      }
+      socket.emit("votedPlayers", questionVotes);
       if (!duplicate) {
         socket.to(gameInfo.game.roomCode).emit("votedPlayers", questionVotes);
       }
 
-      if (advance) {
+      if (completed) {
         socket.emit("serverEvent", {
           type: "NEXT",
         });

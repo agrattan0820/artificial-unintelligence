@@ -1,4 +1,4 @@
-import { eq, and, inArray, asc } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import {
   db,
   games,
@@ -7,44 +7,12 @@ import {
   users,
   votes,
   questionsToGames,
-  type Game,
 } from "database";
 import { filterFaceOffGenerationsByQuestionId } from "../helpers/generations";
 import { calculateVotePoints, createVoteMap } from "../helpers/votes";
-import { parsePersistedGamePhase, requireFirst } from "../utils";
+import { requireFirst } from "../utils";
 
 type VoteReader = Pick<typeof db, "select">;
-
-async function isActiveFaceOffQuestion({
-  executor,
-  game,
-  questionId,
-}: {
-  executor: VoteReader;
-  game: Game;
-  questionId: number;
-}) {
-  const phase = parsePersistedGamePhase(game.state);
-  if (phase?.round !== game.round) {
-    return false;
-  }
-  if (phase.value !== "faceOff" && phase.value !== "faceOffResults") {
-    return false;
-  }
-
-  const roundQuestions = await executor
-    .select({ questionId: questionsToGames.questionId })
-    .from(questionsToGames)
-    .where(
-      and(
-        eq(questionsToGames.gameId, game.id),
-        eq(questionsToGames.round, game.round),
-      ),
-    )
-    .orderBy(asc(questionsToGames.createdAt), asc(questionsToGames.questionId));
-
-  return roundQuestions[phase.questionIdx]?.questionId === questionId;
-}
 
 export async function getVotesByQuestionId({
   questionId,
@@ -118,15 +86,10 @@ export async function recordFaceOffVote({
   generationId: number;
 }) {
   return db.transaction(async (tx) => {
-    const game = requireFirst(
+    requireFirst(
       await tx.select().from(games).where(eq(games.id, gameId)).for("update"),
       `Unable to find game with gameId ${String(gameId)}`,
     );
-    const current = await isActiveFaceOffQuestion({
-      executor: tx,
-      game,
-      questionId,
-    });
 
     const players = await tx
       .select({ userId: usersToGames.userId })
@@ -142,13 +105,10 @@ export async function recordFaceOffVote({
       if (existingVote.vote.generationId !== generationId) {
         throw new Error("Vote already submitted");
       }
-      const completed = votesBefore.length >= players.length - 2;
       return {
         questionVotes: votesBefore,
-        completed,
+        completed: votesBefore.length >= players.length - 2,
         duplicate: true,
-        current,
-        advance: completed && current,
       };
     }
 
@@ -215,12 +175,6 @@ export async function recordFaceOffVote({
       }
     }
 
-    return {
-      questionVotes,
-      completed,
-      duplicate: false,
-      current,
-      advance: completed,
-    };
+    return { questionVotes, completed, duplicate: false };
   });
 }
