@@ -123,15 +123,48 @@ const describeVoteIntegration = /localhost|127\.0\.0\.1/.test(databaseUrl)
   : describe.skip;
 
 describeVoteIntegration("recordFaceOffVote", () => {
-  test("rejects a second vote from the same player", async () => {
+  test("returns the existing vote when the same player retries", async () => {
     const fixture = await createVoteFixture();
     const voterId = fixture.voters[0];
     if (!voterId) throw new Error("Missing voter");
     try {
-      await recordFaceOffVote({ ...fixture.vote, userId: voterId });
-      await expect(
-        recordFaceOffVote({ ...fixture.vote, userId: voterId }),
-      ).rejects.toThrow("Vote already submitted");
+      const first = await recordFaceOffVote({
+        ...fixture.vote,
+        userId: voterId,
+      });
+      const retry = await recordFaceOffVote({
+        ...fixture.vote,
+        userId: voterId,
+      });
+      expect(retry.duplicate).toBe(true);
+      expect(retry.completed).toBe(false);
+      expect(retry.questionVotes).toHaveLength(first.questionVotes.length);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  test("replays completion when the last voter retries", async () => {
+    const fixture = await createVoteFixture();
+    const lastVoter = fixture.voters[2];
+    if (!lastVoter) throw new Error("Missing fixture players");
+    try {
+      for (const userId of fixture.voters) {
+        await recordFaceOffVote({ ...fixture.vote, userId });
+      }
+      const retry = await recordFaceOffVote({
+        ...fixture.vote,
+        userId: lastVoter,
+      });
+      expect(retry.duplicate).toBe(true);
+      expect(retry.completed).toBe(true);
+      const scores = await db
+        .select()
+        .from(usersToGames)
+        .where(eq(usersToGames.gameId, fixture.vote.gameId));
+      expect(
+        scores.find((score) => score.userId === fixture.players[0])?.points,
+      ).toBe(1000);
     } finally {
       await fixture.cleanup();
     }
