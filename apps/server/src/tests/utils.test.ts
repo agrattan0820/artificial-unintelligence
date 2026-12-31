@@ -1,10 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { getRandomInt, shuffleArray } from "../helpers/random";
-import {
-  parsePersistedGamePhase,
-  requireHandshakeUserId,
-  shouldPersistClientGameState,
-} from "../utils";
+import { parsePersistedGamePhase, requireHandshakeUserId } from "../utils";
 
 describe("randomInt", () => {
   test("expects random integer to be greater than or equal to 0 and less than 100", () => {
@@ -64,32 +60,5 @@ describe("parsePersistedGamePhase", () => {
     expect(
       parsePersistedGamePhase(JSON.stringify({ value: "faceOff" })),
     ).toBeNull();
-  });
-});
-
-describe("shouldPersistClientGameState", () => {
-  const faceOff = (questionIdx: number, round = 1) =>
-    JSON.stringify({
-      status: "active",
-      value: "faceOff",
-      context: { round, playerCount: 5, questionIdx },
-    });
-
-  test("persists a later face-off snapshot when the cached phase is already faceOff", () => {
-    expect(
-      shouldPersistClientGameState({
-        cachedState: faceOff(0),
-        clientState: faceOff(1),
-      }),
-    ).toBe(true);
-  });
-
-  test("does not rewind to an earlier face-off question", () => {
-    expect(
-      shouldPersistClientGameState({
-        cachedState: faceOff(1),
-        clientState: faceOff(0),
-      }),
-    ).toBe(false);
   });
 });

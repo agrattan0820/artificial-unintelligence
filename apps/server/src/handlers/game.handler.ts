@@ -9,10 +9,10 @@ import { assignQuestionsToPlayers } from "../services/question.service";
 import { getRoom } from "../services/room.service";
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
 import {
+  getGameStateValue,
   getSocketHandshakeAuth,
   handleSocketError,
   parseCachedGameState,
-  shouldPersistClientGameState,
 } from "../utils";
 import { parseClientEvent, parseNonEmptyString } from "../parse";
 import redis from "../redis";
@@ -110,12 +110,18 @@ export function gameSocketHandlers(
 
     try {
       const { state, gameId, round, completedAt } = parseClientEvent(payload);
-      const cacheValue = await redis.get(`GAME_${String(gameId)}`);
-      const cachedState = cacheValue
-        ? parseCachedGameState(cacheValue).state
-        : null;
+      let gameStateValue: string | null = null;
 
-      if (shouldPersistClientGameState({ cachedState, clientState: state })) {
+      const cacheValue = await redis.get(`GAME_${String(gameId)}`);
+
+      if (cacheValue) {
+        const parsedGameState = parseCachedGameState(cacheValue);
+        gameStateValue = getGameStateValue(parsedGameState.state);
+      }
+
+      const clientStateValue = getGameStateValue(state);
+
+      if (gameStateValue !== clientStateValue) {
         await updateGame({
           state,
           gameId,
