@@ -1,18 +1,13 @@
 import type { Server, Socket } from "socket.io";
 
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
-import { getSocketHandshakeAuth, handleSocketError } from "../utils";
+import {
+  getSocketHandshakeAuth,
+  handleSocketError,
+  requireHandshakeUserId,
+} from "../utils";
 import { getGameInfo } from "../services/game.service";
-import {
-  getFaceOffGenerations,
-  filterFaceOffGenerationsByQuestionId,
-} from "../services/generation.service";
-import {
-  createVote,
-  getVotesByQuestionId,
-  createVoteMap,
-  saveVotePoints,
-} from "../services/vote.service";
+import { recordFaceOffVote } from "../services/vote.service";
 import { parseVoteSubmitted } from "../parse";
 
 export function voteSocketHandlers(
@@ -22,6 +17,7 @@ export function voteSocketHandlers(
   socket.on("voteSubmitted", async (payload) => {
     try {
       const data = parseVoteSubmitted(payload);
+      const userId = requireHandshakeUserId(socket, data.userId);
       const gameInfo = await getGameInfo({ gameId: data.gameId });
 
       if (!gameInfo) {
@@ -29,44 +25,17 @@ export function voteSocketHandlers(
         return;
       }
 
-      await createVote({
-        userId: data.userId,
-        generationId: data.generationId,
-      });
-
-      const questionVotes = await getVotesByQuestionId({
-        questionId: data.questionId,
+      const { questionVotes, completed } = await recordFaceOffVote({
         gameId: data.gameId,
+        questionId: data.questionId,
+        userId,
+        generationId: data.generationId,
       });
 
       socket.emit("votedPlayers", questionVotes);
       socket.to(gameInfo.game.roomCode).emit("votedPlayers", questionVotes);
 
-      const totalNeeded = gameInfo.players.length - 2; // assuming 3+ players
-      const currentAmount = questionVotes.length;
-
-      if (currentAmount >= totalNeeded) {
-        const faceOffGenerations = await getFaceOffGenerations({
-          gameId: data.gameId,
-          round: gameInfo.game.round,
-        });
-
-        const filteredGenerations = filterFaceOffGenerationsByQuestionId({
-          questionId: data.questionId,
-          faceOffGenerations,
-        });
-
-        const voteMap = createVoteMap({
-          generations: filteredGenerations,
-          userVotes: questionVotes,
-        });
-
-        await saveVotePoints({
-          voteMap,
-          totalVotes: questionVotes.length,
-          gameId: data.gameId,
-        });
-
+      if (completed) {
         socket.emit("serverEvent", {
           type: "NEXT",
         });

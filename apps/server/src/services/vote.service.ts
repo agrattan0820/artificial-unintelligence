@@ -8,33 +8,22 @@ import {
   votes,
   questionsToGames,
 } from "database";
-import { calculateVotePoints } from "../helpers/votes";
+import { filterFaceOffGenerationsByQuestionId } from "../helpers/generations";
+import { calculateVotePoints, createVoteMap } from "../helpers/votes";
 import { requireFirst } from "../utils";
 
-export { createVoteMap } from "../helpers/votes";
-
-export async function createVote({
-  userId,
-  generationId,
-}: {
-  userId: string;
-  generationId: number;
-}) {
-  const newVote = await db
-    .insert(votes)
-    .values({ userId, generationId })
-    .returning();
-  return requireFirst(newVote, "Failed to create vote");
-}
+type VoteReader = Pick<typeof db, "select">;
 
 export async function getVotesByQuestionId({
   questionId,
   gameId,
+  executor = db,
 }: {
   questionId: number;
   gameId: number;
+  executor?: VoteReader;
 }) {
-  const getAssociatedGenerations = await db
+  const getAssociatedGenerations = await executor
     .select()
     .from(generations)
     .where(
@@ -48,11 +37,8 @@ export async function getVotesByQuestionId({
     return [];
   }
 
-  const questionVotes = await db
-    .select({
-      vote: votes,
-      user: users,
-    })
+  return executor
+    .select({ vote: votes, user: users })
     .from(votes)
     .innerJoin(users, eq(votes.userId, users.id))
     .where(
@@ -61,8 +47,6 @@ export async function getVotesByQuestionId({
         getAssociatedGenerations.map((generation) => generation.id),
       ),
     );
-
-  return questionVotes;
 }
 
 export async function getVotesByGameRound({
@@ -90,43 +74,99 @@ export async function getVotesByGameRound({
   return votesByGameRound;
 }
 
-export async function saveVotePoints({
-  voteMap,
-  totalVotes,
+export async function recordFaceOffVote({
   gameId,
+  questionId,
+  userId,
+  generationId,
 }: {
-  voteMap: Record<string, number>;
-  totalVotes: number;
   gameId: number;
+  questionId: number;
+  userId: string;
+  generationId: number;
 }) {
-  const userIdArray = Object.keys(voteMap).map((id) => id);
-
-  const previousPoints = await db
-    .select()
-    .from(usersToGames)
-    .where(
-      and(
-        eq(usersToGames.gameId, gameId),
-        inArray(usersToGames.userId, userIdArray),
-      ),
+  return db.transaction(async (tx) => {
+    requireFirst(
+      await tx.select().from(games).where(eq(games.id, gameId)).for("update"),
+      `Unable to find game with gameId ${String(gameId)}`,
     );
 
-  await Promise.all(
-    previousPoints.map(async (prev) => {
-      const newValue = calculateVotePoints({
-        previousPointsValue: prev.points,
-        userVoteCount: voteMap[prev.userId] ?? 0,
-        totalVotes,
-      });
-      await db
-        .update(usersToGames)
-        .set({ points: newValue })
+    const players = await tx
+      .select({ userId: usersToGames.userId })
+      .from(usersToGames)
+      .where(eq(usersToGames.gameId, gameId));
+    const votesBefore = await getVotesByQuestionId({
+      questionId,
+      gameId,
+      executor: tx,
+    });
+    if (votesBefore.some((entry) => entry.user.id === userId)) {
+      throw new Error("Vote already submitted");
+    }
+
+    await tx.insert(votes).values({ userId, generationId });
+    const questionVotes = await getVotesByQuestionId({
+      questionId,
+      gameId,
+      executor: tx,
+    });
+    const completed = questionVotes.length >= players.length - 2;
+
+    if (completed) {
+      const assignments = await tx
+        .select({ questionId: questionsToGames.questionId })
+        .from(questionsToGames)
+        .where(eq(questionsToGames.gameId, gameId));
+      const points: Record<string, number> = {};
+      for (const player of players) points[player.userId] = 0;
+      const selectedGenerations = await tx
+        .select()
+        .from(generations)
         .where(
-          and(
-            eq(usersToGames.userId, prev.userId),
-            eq(usersToGames.gameId, prev.gameId),
-          ),
+          and(eq(generations.gameId, gameId), eq(generations.selected, true)),
         );
-    }),
-  );
+
+      for (const assignment of assignments) {
+        const faceOffVotes = await getVotesByQuestionId({
+          questionId: assignment.questionId,
+          gameId,
+          executor: tx,
+        });
+        if (
+          faceOffVotes.length < players.length - 2 ||
+          faceOffVotes.length === 0
+        ) {
+          continue;
+        }
+        const voteMap = createVoteMap({
+          generations: filterFaceOffGenerationsByQuestionId({
+            questionId: assignment.questionId,
+            faceOffGenerations: selectedGenerations,
+          }),
+          userVotes: faceOffVotes,
+        });
+        for (const player of players) {
+          points[player.userId] = calculateVotePoints({
+            previousPointsValue: points[player.userId] ?? 0,
+            userVoteCount: voteMap[player.userId] ?? 0,
+            totalVotes: faceOffVotes.length,
+          });
+        }
+      }
+
+      for (const player of players) {
+        await tx
+          .update(usersToGames)
+          .set({ points: points[player.userId] ?? 0 })
+          .where(
+            and(
+              eq(usersToGames.userId, player.userId),
+              eq(usersToGames.gameId, gameId),
+            ),
+          );
+      }
+    }
+
+    return { questionVotes, completed };
+  });
 }

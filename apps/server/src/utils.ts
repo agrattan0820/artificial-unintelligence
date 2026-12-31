@@ -40,9 +40,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-export function getSocketHandshakeAuth(
-  socket: Socket<ClientToServerEvents, ServerToClientEvents>,
-) {
+export function getSocketHandshakeAuth(socket: {
+  handshake: { auth: unknown };
+}) {
   const auth: unknown = socket.handshake.auth;
   if (!isRecord(auth)) {
     return {};
@@ -53,6 +53,17 @@ export function getSocketHandshakeAuth(
     roomCode: typeof auth.roomCode === "string" ? auth.roomCode : undefined,
     gameId: typeof auth.gameId === "string" ? auth.gameId : undefined,
   };
+}
+
+export function requireHandshakeUserId(
+  socket: { handshake: { auth: unknown } },
+  payloadUserId: string,
+): string {
+  const { userId } = getSocketHandshakeAuth(socket);
+  if (userId === undefined || userId !== payloadUserId) {
+    throw new Error("Unauthorized");
+  }
+  return userId;
 }
 
 export function getCookieValue(

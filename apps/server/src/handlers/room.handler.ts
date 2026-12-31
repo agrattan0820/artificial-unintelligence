@@ -8,7 +8,11 @@ import {
   leaveRoom,
   updateRoomHost,
 } from "../services/room.service";
-import { getSocketHandshakeAuth, handleSocketError } from "../utils";
+import {
+  getSocketHandshakeAuth,
+  handleSocketError,
+  requireHandshakeUserId,
+} from "../utils";
 import { parseConnectToRoom, parseLeaveRoom } from "../parse";
 import redis from "../redis";
 
@@ -21,7 +25,7 @@ export function roomSocketHandlers(
     try {
       const data = parseConnectToRoom(payload);
       code = data.code;
-      const { userId } = data;
+      const userId = requireHandshakeUserId(socket, data.userId);
       let roomInfo = await getRoom({ code });
 
       if (!roomInfo) {
@@ -57,8 +61,9 @@ export function roomSocketHandlers(
   socket.on("leaveRoom", async (payload) => {
     let code: string | undefined;
     try {
-      const { userId, code: roomCode } = parseLeaveRoom(payload);
+      const { userId: payloadUserId, code: roomCode } = parseLeaveRoom(payload);
       code = roomCode;
+      const userId = requireHandshakeUserId(socket, payloadUserId);
       await leaveRoom({ userId, code });
       const roomInfo = await getRoom({ code });
 
