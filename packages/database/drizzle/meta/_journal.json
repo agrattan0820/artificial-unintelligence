@@ -158,9 +158,16 @@
     },
     {
       "idx": 22,
-      "version": "5",
-      "when": 1798732800000,
-      "tag": "0022_votes_user_generation_unique",
+      "version": "7",
+      "when": 1798734175621,
+      "tag": "0022_dedupe_votes",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798734180071,
+      "tag": "0023_votes_user_generation_unique",
       "breakpoints": true
     }
   ]
