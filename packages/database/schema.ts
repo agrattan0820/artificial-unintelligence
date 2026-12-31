@@ -201,28 +201,25 @@ export type NewVote = typeof votes.$inferInsert;
 
 export type UserGame = typeof usersToGames.$inferSelect;
 export type NewUserGame = typeof games.$inferInsert;
-
-export type RoomPhase =
-  | "connectingToMainframe"
-  | "connectionEstablished"
-  | "prompt"
-  | "promptSubmitted"
-  | "promptDone"
-  | "faceOff"
-  | "faceOffResults"
-  | "nextRound"
-  | "winnerLeadUp"
-  | "winner"
-  | "leaderboard";
-
+export const ROOM_PHASES = [
+  "connectingToMainframe",
+  "connectionEstablished",
+  "prompt",
+  "promptSubmitted",
+  "promptDone",
+  "faceOff",
+  "faceOffResults",
+  "nextRound",
+  "winnerLeadUp",
+  "winner",
+  "leaderboard",
+] as const;
+export type RoomPhase = (typeof ROOM_PHASES)[number];
 type RoomSnapshotBase = {
-  version: number;
   gameId: number;
-  roomCode: string;
   players: { id: string; nickname: string; score: number }[];
   round: number;
   questionIdx: number;
-  phaseEndsAt: string | null;
 };
 
 export type RoomSnapshot = RoomSnapshotBase &
@@ -235,13 +232,11 @@ export type RoomSnapshot = RoomSnapshotBase &
           questionText: string;
           player1Id: string;
           player2Id: string;
-          generations: {
-            id: number;
-            userId: string;
-            text: string;
-            imageUrl: string;
-          }[];
-          votes: { userId: string; generationId: number }[];
+          generations: Pick<
+            Generation,
+            "id" | "userId" | "text" | "imageUrl"
+          >[];
+          votes: Pick<Vote, "userId" | "generationId">[];
         };
       }
   );

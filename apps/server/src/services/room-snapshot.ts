@@ -1,6 +1,4 @@
-import { eq } from "drizzle-orm";
-import type { RoomPhase, RoomSnapshot } from "database";
-import { db, usersToGames } from "database";
+import { ROOM_PHASES, type RoomPhase, type RoomSnapshot } from "database";
 import { getGameInfo } from "./game.service";
 import {
   getFaceOffGenerations,
@@ -10,24 +8,6 @@ import { getVotesByQuestionId } from "./vote.service";
 import { getGameStateValue } from "../utils";
 import { isRecord } from "../parse";
 
-const ROOM_PHASES: readonly RoomPhase[] = [
-  "connectingToMainframe",
-  "connectionEstablished",
-  "prompt",
-  "promptSubmitted",
-  "promptDone",
-  "faceOff",
-  "faceOffResults",
-  "nextRound",
-  "winnerLeadUp",
-  "winner",
-  "leaderboard",
-];
-
-function isRoomPhase(value: string): value is RoomPhase {
-  return (ROOM_PHASES as readonly string[]).includes(value);
-}
-
 function readPhase(state: string): { phase: RoomPhase; questionIdx: number } {
   if (state === "START_GAME") {
     return { phase: "connectingToMainframe", questionIdx: 0 };
@@ -35,14 +15,14 @@ function readPhase(state: string): { phase: RoomPhase; questionIdx: number } {
   const phase = getGameStateValue(state);
   const parsed: unknown = JSON.parse(state);
   if (
-    !isRoomPhase(phase) ||
+    !(ROOM_PHASES as readonly string[]).includes(phase) ||
     !isRecord(parsed) ||
     !isRecord(parsed.context) ||
     typeof parsed.context.questionIdx !== "number"
   ) {
     throw new Error("Invalid game state payload");
   }
-  return { phase, questionIdx: parsed.context.questionIdx };
+  return { phase: phase as RoomPhase, questionIdx: parsed.context.questionIdx };
 }
 
 export async function buildRoomSnapshot(
@@ -53,27 +33,15 @@ export async function buildRoomSnapshot(
 
   const { game, players } = gameInfo;
   const { phase, questionIdx } = readPhase(game.state);
-  const scores = await db
-    .select({ userId: usersToGames.userId, points: usersToGames.points })
-    .from(usersToGames)
-    .where(eq(usersToGames.gameId, game.id));
-  const scoreByUserId = new Map(scores.map((row) => [row.userId, row.points]));
-  const snapshotPlayers = players.map((player) => ({
-    id: player.id,
-    nickname: player.nickname,
-    score: scoreByUserId.get(player.id) ?? 0,
-  }));
   const base = {
-    version:
-      game.round * 1_000 +
-      questionIdx * 10 +
-      snapshotPlayers.reduce((sum, player) => sum + player.score, 0),
     gameId: game.id,
-    roomCode: game.roomCode,
-    players: snapshotPlayers,
+    players: players.map((player) => ({
+      id: player.id,
+      nickname: player.nickname,
+      score: player.points,
+    })),
     round: game.round,
     questionIdx,
-    phaseEndsAt: null,
   };
 
   if (phase !== "faceOff" && phase !== "faceOffResults") {
@@ -100,12 +68,10 @@ export async function buildRoomSnapshot(
       questionText: current.question.text,
       player1Id: current.player1.id,
       player2Id: current.player2.id,
-      generations: [current.player1Generation, current.player2Generation].map(
-        ({ id, userId, text, imageUrl }) => ({ id, userId, text, imageUrl }),
-      ),
-      votes: votes.map((entry) => ({
-        userId: entry.user.id,
-        generationId: entry.vote.generationId,
+      generations: [current.player1Generation, current.player2Generation],
+      votes: votes.map(({ user, vote }) => ({
+        userId: user.id,
+        generationId: vote.generationId,
       })),
     },
   };

@@ -50,6 +50,7 @@ export async function getGameInfo({ gameId }: { gameId: number }) {
       emailVerified: users.emailVerified,
       image: users.image,
       createdAt: users.createdAt,
+      points: usersToGames.points,
     })
     .from(usersToGames)
     .innerJoin(users, eq(usersToGames.userId, users.id))

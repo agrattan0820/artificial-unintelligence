@@ -9,11 +9,13 @@ import {
   rooms,
   users,
   usersToGames,
+  votes,
   type Generation,
 } from "database";
 import { eq, inArray } from "drizzle-orm";
 
 import { calculateVotePoints, createVoteMap } from "../helpers/votes";
+import { buildRoomSnapshot } from "../services/room-snapshot";
 import { recordFaceOffVote } from "../services/vote.service";
 import type { UserVote } from "../types";
 
@@ -160,6 +162,39 @@ describeVoteIntegration("recordFaceOffVote", () => {
     }
   });
 
+  test("builds lobby, face-off, and finished snapshots from Postgres", async () => {
+    const lobby = await createSnapshotGame("START_GAME", 1);
+    const finished = await createSnapshotGame(
+      '{"value":"leaderboard","context":{"questionIdx":0}}',
+      3,
+      [1000, 0],
+    );
+    const faceOff = await createVoteFixture();
+    try {
+      expect(await buildRoomSnapshot(lobby.gameId)).toMatchObject({
+        phase: "connectingToMainframe",
+        round: 1,
+      });
+      await db.insert(votes).values({
+        userId: faceOff.voters[0] ?? "",
+        generationId: faceOff.vote.generationId,
+      });
+      const mid = await buildRoomSnapshot(faceOff.vote.gameId);
+      if (!mid || !("faceOff" in mid)) throw new Error("Expected face-off");
+      expect(mid.faceOff.generations).toHaveLength(2);
+      expect(mid.faceOff.votes).toHaveLength(1);
+      const done = await buildRoomSnapshot(finished.gameId);
+      expect(done).toMatchObject({ phase: "leaderboard", round: 3 });
+      expect(
+        done?.players.map((player) => player.score).sort((a, b) => a - b),
+      ).toEqual([0, 1000]);
+    } finally {
+      await lobby.cleanup();
+      await finished.cleanup();
+      await faceOff.cleanup();
+    }
+  });
+
   afterAll(async () => {
     await db.$client.end();
   });
@@ -184,7 +219,11 @@ async function createVoteFixture() {
   await db.insert(rooms).values({ code: roomCode, hostId: players[0] });
   const [game] = await db
     .insert(games)
-    .values({ roomCode, state: "FACE_OFF", round: 1 })
+    .values({
+      roomCode,
+      state: '{"value":"faceOff","context":{"questionIdx":0}}',
+      round: 1,
+    })
     .returning();
   const [question] = await db
     .insert(questions)
@@ -227,6 +266,43 @@ async function createVoteFixture() {
       await db.delete(games).where(eq(games.id, game.id));
       await db.delete(rooms).where(eq(rooms.code, roomCode));
       await db.delete(questions).where(eq(questions.id, question.id));
+    },
+  };
+}
+
+async function createSnapshotGame(
+  state: string,
+  round: number,
+  scores?: number[],
+) {
+  const ids = [crypto.randomUUID(), crypto.randomUUID()];
+  const roomCode = crypto.randomBytes(4).toString("hex");
+  await db.insert(users).values(
+    ids.map((id) => ({
+      id,
+      nickname: "Snap",
+      email: `${id}@example.test`,
+    })),
+  );
+  await db.insert(rooms).values({ code: roomCode, hostId: ids[0] });
+  const [game] = await db
+    .insert(games)
+    .values({ roomCode, state, round })
+    .returning();
+  if (!game || !ids[0] || !ids[1]) throw new Error("Failed to create snapshot");
+  await db.insert(usersToGames).values(
+    ids.map((userId, i) => ({
+      userId,
+      gameId: game.id,
+      points: scores?.[i] ?? 0,
+    })),
+  );
+  return {
+    gameId: game.id,
+    cleanup: async () => {
+      await db.delete(users).where(inArray(users.id, ids));
+      await db.delete(games).where(eq(games.id, game.id));
+      await db.delete(rooms).where(eq(rooms.code, roomCode));
     },
   };
 }
