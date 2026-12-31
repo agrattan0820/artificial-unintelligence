@@ -28,7 +28,12 @@ export async function getGameInfoController(
       game: initialGameInfo.game,
       players: initialGameInfo.players,
     });
-    const snapshot = await buildRoomSnapshot(gameId);
+    let snapshot: Awaited<ReturnType<typeof buildRoomSnapshot>> = null;
+    try {
+      snapshot = await buildRoomSnapshot(gameId);
+    } catch (error) {
+      console.error("Failed to build room snapshot", error);
+    }
 
     res.status(200).send({ ...gamePageInfo, snapshot });
   } catch (error) {
