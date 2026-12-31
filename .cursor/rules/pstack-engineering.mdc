@@ -1,0 +1,31 @@
+---
+description: pstack engineering bar for remote Cloud Agents and automated review/Bugbot follow-up
+alwaysApply: true
+---
+
+# pstack engineering bar
+
+Non-lintable rules for remote Cloud Agents and automated review/Bugbot follow-up. ESLint, TypeScript, and CI already enforce format, types, unused code, and tests. Follow `AGENTS.md` for commands and architecture.
+
+## Data shape first (`architect`)
+
+Before editing across a function or module boundary, settle the data shape, state ownership, and transition boundary.
+
+## Attack the Premise
+
+If two fixes that share one premise fail the same gate, or the same area draws repeat review/Bugbot findings, stop patching. Question the underlying premise and fix the root cause.
+
+## Bugbot triage
+
+Classify each automated review comment on its merits: `fix`, `dismiss`, or `ask`. Do not treat every comment as a mandatory code change.
+
+## React & state discipline
+
+Never use `useEffect` to sync derived or external state, and never force a remount by changing a React `key` (including on reconnect snapshots), when the transition belongs in the existing XState actor or event handler (`apps/client/src/components/game/game-machine.tsx`).
+
+## PR & verification bar
+
+- Open PRs ready for review. Never open a draft.
+- Title: `type(scope): subject`
+- Keep the PR body to 40 lines or fewer, with `Why`, `What changed`, `Scope`, `Tradeoffs`, `Blast Radius`, and `Verification`. Drop empty sections.
+- Verify against the repo's real checks before reporting done.
