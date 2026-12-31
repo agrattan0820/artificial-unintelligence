@@ -14,6 +14,7 @@ import {
   parseServerEvent,
   parseSubmittedPlayers,
   parseUserVoteList,
+  shouldApplyServerEvent,
 } from "@ai/utils/parse";
 import {
   CurrentGameComponent,
@@ -118,27 +119,6 @@ export default function Game({ gameInfo, session }: GameProps) {
     }
   }, [actor, gameInfo.game.id, socket, state]);
 
-  // Receive state changes from server
-  const handleServerEvent = useCallback(
-    (event: unknown) => {
-      try {
-        send(parseServerEvent(event));
-      } catch (error) {
-        Sentry.captureException(error);
-      }
-    },
-    [send],
-  );
-
-  // Update which players have submitted their generations
-  const handleOnSubmittedPlayers = (players: unknown) => {
-    try {
-      setSubmittedPlayerIds(new Set(parseSubmittedPlayers(players)));
-    } catch (error) {
-      Sentry.captureException(error);
-    }
-  };
-
   const gameId = gameInfo.game.id;
   const round = state.context.round;
   const { data: faceOffs, isLoading: faceOffsLoading } = useQuery({
@@ -163,6 +143,43 @@ export default function Game({ gameInfo, session }: GameProps) {
     !faceOffsLoading && faceOffs && faceOffs.length > 0
       ? faceOffs[state.context.questionIdx]
       : undefined;
+  const currentQuestionId =
+    currFaceOffQuestion?.question.id ??
+    gameInfo.questions.filter((question) => question.round === round)[
+      state.context.questionIdx
+    ]?.id;
+
+  // Receive state changes from server
+  const handleServerEvent = useCallback(
+    (event: unknown) => {
+      try {
+        const parsed = parseServerEvent(event);
+        if (
+          !shouldApplyServerEvent({
+            event: parsed,
+            inFaceOff: state.matches("faceOff"),
+            currentQuestionId,
+          })
+        ) {
+          return;
+        }
+
+        send(parsed.type === "NEXT" ? { type: "NEXT" } : parsed);
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+    },
+    [currentQuestionId, send, state],
+  );
+
+  // Update which players have submitted their generations
+  const handleOnSubmittedPlayers = (players: unknown) => {
+    try {
+      setSubmittedPlayerIds(new Set(parseSubmittedPlayers(players)));
+    } catch (error) {
+      Sentry.captureException(error);
+    }
+  };
 
   // Update which players have voted for the current face off
   const handleVotedPlayers = (votes: unknown) => {

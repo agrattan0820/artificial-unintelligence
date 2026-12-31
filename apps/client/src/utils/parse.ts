@@ -442,20 +442,44 @@ export function parseSocketMessage(value: unknown): string {
   return parseString(value, "socket message");
 }
 
-export function parseServerEvent(
-  value: unknown,
-): { type: "NEXT" } | { type: "SUBMIT" } | { type: "MORE" } {
+export type ServerEvent =
+  { type: "NEXT"; questionId?: number } | { type: "SUBMIT" } | { type: "MORE" };
+
+export function parseServerEvent(value: unknown): ServerEvent {
   if (!isRecord(value) || typeof value.type !== "string") {
     throw new Error("Invalid server event");
   }
 
-  if (
-    value.type === "NEXT" ||
-    value.type === "SUBMIT" ||
-    value.type === "MORE"
-  ) {
+  if (value.type === "NEXT") {
+    if (value.questionId === undefined) {
+      return { type: "NEXT" };
+    }
+
+    return {
+      type: "NEXT",
+      questionId: parseNumber(value.questionId, "questionId"),
+    };
+  }
+
+  if (value.type === "SUBMIT" || value.type === "MORE") {
     return { type: value.type };
   }
 
   throw new Error("Invalid server event");
+}
+
+export function shouldApplyServerEvent({
+  event,
+  inFaceOff,
+  currentQuestionId,
+}: {
+  event: ServerEvent;
+  inFaceOff: boolean;
+  currentQuestionId: number | undefined;
+}): boolean {
+  if (event.type !== "NEXT" || event.questionId === undefined) {
+    return true;
+  }
+
+  return inFaceOff && currentQuestionId === event.questionId;
 }

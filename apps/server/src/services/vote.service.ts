@@ -148,7 +148,7 @@ export async function recordFaceOffVote({
         completed,
         duplicate: true,
         current,
-        advance: completed && current,
+        advance: completed,
       };
     }
 
