@@ -1,11 +1,7 @@
 import type { Server, Socket } from "socket.io";
 
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
-import {
-  getSocketHandshakeAuth,
-  handleSocketError,
-  requireHandshakeUserId,
-} from "../utils";
+import { handleSocketError, requireHandshakeUserId } from "../utils";
 import { getGameInfo } from "../services/game.service";
 import { recordFaceOffVote } from "../services/vote.service";
 import { parseVoteSubmitted } from "../parse";
@@ -48,12 +44,7 @@ export function voteSocketHandlers(
         }
       }
     } catch (error) {
-      if (error instanceof Error)
-        handleSocketError(
-          error,
-          socket,
-          getSocketHandshakeAuth(socket).roomCode,
-        );
+      if (error instanceof Error) handleSocketError(error, socket);
     }
   });
 }
