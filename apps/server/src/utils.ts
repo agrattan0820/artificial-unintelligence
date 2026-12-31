@@ -129,6 +129,37 @@ export function parsePersistedGamePhase(state: string): {
   }
 }
 
+export function shouldPersistClientGameState({
+  cachedState,
+  clientState,
+}: {
+  cachedState: string | null;
+  clientState: string;
+}): boolean {
+  if (cachedState === null) {
+    return true;
+  }
+
+  if (getGameStateValue(cachedState) !== getGameStateValue(clientState)) {
+    return true;
+  }
+
+  const cachedPhase = parsePersistedGamePhase(cachedState);
+  const clientPhase = parsePersistedGamePhase(clientState);
+  if (cachedPhase === null || clientPhase === null) {
+    return false;
+  }
+
+  if (clientPhase.round > cachedPhase.round) {
+    return true;
+  }
+
+  return (
+    clientPhase.round === cachedPhase.round &&
+    clientPhase.questionIdx > cachedPhase.questionIdx
+  );
+}
+
 export function parseCachedGameState(cacheValue: string): {
   state: string;
   round: number;
