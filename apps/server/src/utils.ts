@@ -95,6 +95,40 @@ export function getGameStateValue(state: string): string {
   return parsed.value;
 }
 
+export function parsePersistedGamePhase(state: string): {
+  value: string;
+  round: number;
+  questionIdx: number;
+} | null {
+  if (state === "START_GAME") {
+    return { value: state, round: 1, questionIdx: 0 };
+  }
+
+  try {
+    const parsed = parseJson(state);
+    if (!isRecord(parsed) || typeof parsed.value !== "string") {
+      return null;
+    }
+
+    const context = parsed.context;
+    if (
+      !isRecord(context) ||
+      typeof context.round !== "number" ||
+      typeof context.questionIdx !== "number"
+    ) {
+      return null;
+    }
+
+    return {
+      value: parsed.value,
+      round: context.round,
+      questionIdx: context.questionIdx,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function parseCachedGameState(cacheValue: string): {
   state: string;
   round: number;
