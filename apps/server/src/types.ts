@@ -3,7 +3,6 @@ import type { Generation, Question, RoomInfo, User, Vote } from "database";
 type StateMachineEvent =
   | {
       type: "NEXT";
-      questionId?: number;
     }
   | {
       type: "SUBMIT";

@@ -202,7 +202,7 @@ describeVoteIntegration("recordFaceOffVote", () => {
     }
   });
 
-  test("still reports completion for a delayed duplicate after the face-off moved on", async () => {
+  test("does not advance a delayed duplicate after the face-off moved on", async () => {
     const fixture = await createVoteFixture();
     const lastVoter = fixture.voters[2];
     if (!lastVoter) throw new Error("Missing fixture players");
@@ -226,13 +226,13 @@ describeVoteIntegration("recordFaceOffVote", () => {
       expect(retry.duplicate).toBe(true);
       expect(retry.completed).toBe(true);
       expect(retry.current).toBe(false);
-      expect(retry.advance).toBe(true);
+      expect(retry.advance).toBe(false);
     } finally {
       await fixture.cleanup();
     }
   });
 
-  test("still reports completion for a delayed duplicate of an earlier face-off question", async () => {
+  test("does not advance a delayed duplicate of an earlier face-off question", async () => {
     const fixture = await createVoteFixture();
     const lastVoter = fixture.voters[2];
     if (!lastVoter) throw new Error("Missing fixture players");
@@ -256,7 +256,7 @@ describeVoteIntegration("recordFaceOffVote", () => {
       expect(retry.duplicate).toBe(true);
       expect(retry.completed).toBe(true);
       expect(retry.current).toBe(false);
-      expect(retry.advance).toBe(true);
+      expect(retry.advance).toBe(false);
     } finally {
       await fixture.cleanup();
     }

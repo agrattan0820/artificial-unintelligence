@@ -37,13 +37,13 @@ export function voteSocketHandlers(
       }
 
       if (advance) {
-        const nextEvent = {
-          type: "NEXT" as const,
-          questionId: data.questionId,
-        };
-        socket.emit("serverEvent", nextEvent);
+        socket.emit("serverEvent", {
+          type: "NEXT",
+        });
         if (!duplicate) {
-          socket.to(gameInfo.game.roomCode).emit("serverEvent", nextEvent);
+          socket.to(gameInfo.game.roomCode).emit("serverEvent", {
+            type: "NEXT",
+          });
         }
       }
     } catch (error) {
