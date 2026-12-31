@@ -6,8 +6,6 @@ import type { GameRoundGeneration, QuestionGenerations } from "../types";
 import { isReplicateImageOutput } from "../helpers/generations";
 import { requireFirst } from "../utils";
 
-export { filterFaceOffGenerationsByQuestionId } from "../helpers/generations";
-
 export async function getGameRoundGenerations({
   gameId,
   round,

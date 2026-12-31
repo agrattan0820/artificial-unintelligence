@@ -6,20 +6,14 @@ export function filterFaceOffGenerationsByQuestionId({
   faceOffGenerations,
 }: {
   questionId: number;
-  faceOffGenerations: GameRoundGeneration[];
+  faceOffGenerations: Array<Generation | GameRoundGeneration>;
 }) {
-  const filteredGenerations = faceOffGenerations.reduce<Generation[]>(
-    (acc, curr) => {
-      if (curr.question.id === questionId) {
-        acc.push(curr.generation);
-      }
-
-      return acc;
-    },
-    [],
-  );
-
-  return filteredGenerations;
+  return faceOffGenerations.flatMap((curr) => {
+    if ("generation" in curr) {
+      return curr.question.id === questionId ? [curr.generation] : [];
+    }
+    return curr.questionId === questionId ? [curr] : [];
+  });
 }
 
 // Replicate SDK v1.x returns FileOutput objects (ReadableStream with url() method)

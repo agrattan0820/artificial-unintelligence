@@ -1,8 +1,20 @@
 import crypto from "crypto";
-import { describe, expect, test } from "vitest";
-import type { Generation } from "database";
+import { afterAll, describe, expect, test } from "vitest";
+import {
+  db,
+  games,
+  generations,
+  questions,
+  questionsToGames,
+  rooms,
+  users,
+  usersToGames,
+  type Generation,
+} from "database";
+import { eq, inArray } from "drizzle-orm";
 
 import { calculateVotePoints, createVoteMap } from "../helpers/votes";
+import { recordFaceOffVote } from "../services/vote.service";
 import type { UserVote } from "../types";
 
 describe("calculateVotePoints", () => {
@@ -104,3 +116,117 @@ describe("createVoteMap", () => {
     });
   });
 });
+
+const databaseUrl = process.env.POSTGRES_URL ?? process.env.DATABASE_URL ?? "";
+const describeVoteIntegration = /localhost|127\.0\.0\.1/.test(databaseUrl)
+  ? describe
+  : describe.skip;
+
+describeVoteIntegration("recordFaceOffVote", () => {
+  test("rejects a second vote from the same player", async () => {
+    const fixture = await createVoteFixture();
+    const voterId = fixture.voters[0];
+    if (!voterId) throw new Error("Missing voter");
+    try {
+      await recordFaceOffVote({ ...fixture.vote, userId: voterId });
+      await expect(
+        recordFaceOffVote({ ...fixture.vote, userId: voterId }),
+      ).rejects.toThrow("Vote already submitted");
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  test("scores a face-off once when the last votes arrive concurrently", async () => {
+    const fixture = await createVoteFixture();
+    const firstVoter = fixture.voters[0];
+    if (!firstVoter) throw new Error("Missing fixture players");
+    try {
+      await recordFaceOffVote({ ...fixture.vote, userId: firstVoter });
+      await Promise.all(
+        fixture.voters
+          .slice(1)
+          .map((userId) => recordFaceOffVote({ ...fixture.vote, userId })),
+      );
+      const scores = await db
+        .select()
+        .from(usersToGames)
+        .where(eq(usersToGames.gameId, fixture.vote.gameId));
+      expect(
+        scores.find((score) => score.userId === fixture.players[0])?.points,
+      ).toBe(1000);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  afterAll(async () => {
+    await db.$client.end();
+  });
+});
+
+async function createVoteFixture() {
+  const players = [crypto.randomUUID(), crypto.randomUUID()] as const;
+  const voters = [
+    crypto.randomUUID(),
+    crypto.randomUUID(),
+    crypto.randomUUID(),
+  ];
+  const userIds = [...players, ...voters];
+  const roomCode = crypto.randomBytes(4).toString("hex");
+  await db.insert(users).values(
+    userIds.map((id) => ({
+      id,
+      nickname: "Vote Test",
+      email: `${id}@example.test`,
+    })),
+  );
+  await db.insert(rooms).values({ code: roomCode, hostId: players[0] });
+  const [game] = await db
+    .insert(games)
+    .values({ roomCode, state: "FACE_OFF", round: 1 })
+    .returning();
+  const [question] = await db
+    .insert(questions)
+    .values({ text: "Vote fixture prompt" })
+    .returning();
+  if (!game || !question) throw new Error("Failed to create vote fixture");
+
+  await db.insert(questionsToGames).values({
+    questionId: question.id,
+    gameId: game.id,
+    round: 1,
+    player1: players[0],
+    player2: players[1],
+  });
+  await db
+    .insert(usersToGames)
+    .values(userIds.map((userId) => ({ userId, gameId: game.id })));
+  const created = await db
+    .insert(generations)
+    .values(
+      players.map((userId) => ({
+        userId,
+        gameId: game.id,
+        questionId: question.id,
+        text: "image",
+        imageUrl: "https://example.test/image.png",
+        selected: true,
+      })),
+    )
+    .returning();
+  const generationId = created[0]?.id;
+  if (!generationId) throw new Error("Failed to create vote generations");
+
+  return {
+    players,
+    voters,
+    vote: { gameId: game.id, questionId: question.id, generationId },
+    cleanup: async () => {
+      await db.delete(users).where(inArray(users.id, userIds));
+      await db.delete(games).where(eq(games.id, game.id));
+      await db.delete(rooms).where(eq(rooms.code, roomCode));
+      await db.delete(questions).where(eq(questions.id, question.id));
+    },
+  };
+}

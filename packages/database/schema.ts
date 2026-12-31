@@ -6,6 +6,7 @@ import {
   serial,
   text,
   timestamp,
+  unique,
 } from "drizzle-orm/pg-core";
 import type { AdapterAccount } from "@auth/core/adapters";
 
@@ -134,16 +135,25 @@ export const generations = pgTable("generations", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const votes = pgTable("votes", {
-  id: serial("id").primaryKey(),
-  userId: text("user_id")
-    .references(() => users.id, { onDelete: "cascade" })
-    .notNull(),
-  generationId: integer("generation_id")
-    .references(() => generations.id, { onDelete: "cascade" })
-    .notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const votes = pgTable(
+  "votes",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    generationId: integer("generation_id")
+      .references(() => generations.id, { onDelete: "cascade" })
+      .notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    unique("votes_user_id_generation_id_unique").on(
+      table.userId,
+      table.generationId,
+    ),
+  ],
+);
 
 export const usersToGames = pgTable(
   "users_to_games",

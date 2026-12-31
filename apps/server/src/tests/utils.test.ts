@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { getRandomInt, shuffleArray } from "../helpers/random";
+import { requireHandshakeUserId } from "../utils";
 
 describe("randomInt", () => {
   test("expects random integer to be greater than or equal to 0 and less than 100", () => {
@@ -27,5 +28,16 @@ describe("shuffleArray", () => {
     const shuffledArray = shuffleArray(arrCopy);
 
     expect(shuffledArray).not.toEqual(arrOfNums);
+  });
+});
+
+describe("requireHandshakeUserId", () => {
+  test("rejects a spoofed payload user id", () => {
+    expect(() =>
+      requireHandshakeUserId(
+        { handshake: { auth: { userId: "session-user" } } },
+        "other-user",
+      ),
+    ).toThrow("Unauthorized");
   });
 });

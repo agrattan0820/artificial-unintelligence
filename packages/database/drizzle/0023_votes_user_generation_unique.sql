@@ -1,0 +1,1 @@
+ALTER TABLE "votes" ADD CONSTRAINT "votes_user_id_generation_id_unique" UNIQUE("user_id","generation_id");

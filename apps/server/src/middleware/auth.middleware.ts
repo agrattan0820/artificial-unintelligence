@@ -41,6 +41,11 @@ export function authSocketMiddleware(
         return;
       }
 
+      if (checkDBForSession.userId !== userId) {
+        next(new Error("Unauthorized"));
+        return;
+      }
+
       next();
     })().catch((error: unknown) => {
       next(error instanceof Error ? error : new Error("Internal server error"));

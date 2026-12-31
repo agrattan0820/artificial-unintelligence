@@ -155,6 +155,20 @@
       "when": 1774828800000,
       "tag": "0021_restore_auth_user_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798734175621,
+      "tag": "0022_dedupe_votes",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798734180071,
+      "tag": "0023_votes_user_generation_unique",
+      "breakpoints": true
     }
   ]
 }
