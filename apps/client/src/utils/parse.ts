@@ -483,23 +483,3 @@ export function shouldApplyServerEvent({
 
   return inFaceOff && currentQuestionId === event.questionId;
 }
-
-export function getCurrentFaceOffQuestionId({
-  faceOffQuestionId,
-  questions,
-  round,
-  questionIdx,
-}: {
-  faceOffQuestionId: number | undefined;
-  questions: { id: number; round: number }[];
-  round: number;
-  questionIdx: number;
-}): number | undefined {
-  if (faceOffQuestionId !== undefined) {
-    return faceOffQuestionId;
-  }
-
-  return questions
-    .filter((question) => question.round === round)
-    .sort((left, right) => left.id - right.id)[questionIdx]?.id;
-}
