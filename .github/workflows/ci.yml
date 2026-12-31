@@ -4,26 +4,36 @@ on:
  pull_request:
   types: [opened, synchronize]
 
+permissions:
+ contents: read
+
 jobs:
  build:
   name: Build and Test
   timeout-minutes: 15
   runs-on: ubuntu-latest
+  services:
+   postgres: &postgres
+    image: postgres:16
+    env:
+     POSTGRES_USER: postgres
+     POSTGRES_PASSWORD: postgres
+     POSTGRES_DB: artificial_unintelligence
+    ports:
+     - 5432:5432
+    options: >-
+     --health-cmd "pg_isready -U postgres"
+     --health-interval 10s
+     --health-timeout 5s
+     --health-retries 5
   env:
    TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
    TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-   DATABASE_URL: ${{ secrets.DATABASE_URL }}
-   POSTGRES_URL: ${{ secrets.POSTGRES_URL }}
-   # Dependabot PRs cannot read repository secrets, so GitHub injects "".
+   DATABASE_URL: postgresql://postgres:postgres@localhost:5432/artificial_unintelligence
+   POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/artificial_unintelligence
    # NextAuth parses NEXTAUTH_URL during `next build` and crashes on an empty value.
-   NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL || 'http://localhost:3000' }}
-   NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
-   GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-   GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-   NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
-   SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-   SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
-   SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+   NEXTAUTH_URL: http://localhost:3000
+   NEXTAUTH_SECRET: ci-only-not-a-production-secret
 
   steps:
    - name: 🏗 Check out code
@@ -65,6 +75,9 @@ jobs:
    - name: 🧱 Build
      run: pnpm build
 
+   - name: 🛢 Run database migrations
+     run: pnpm --filter database db:migrate:run
+
    - name: 🧪 Test
      run: pnpm test
 
@@ -73,19 +86,7 @@ jobs:
   timeout-minutes: 20
   runs-on: ubuntu-latest
   services:
-   postgres:
-    image: postgres:16
-    env:
-     POSTGRES_USER: postgres
-     POSTGRES_PASSWORD: postgres
-     POSTGRES_DB: artificial_unintelligence
-    ports:
-     - 5432:5432
-    options: >-
-     --health-cmd "pg_isready -U postgres"
-     --health-interval 10s
-     --health-timeout 5s
-     --health-retries 5
+   postgres: *postgres
    redis:
     image: redis:7
     ports:
