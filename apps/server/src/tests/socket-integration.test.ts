@@ -6,7 +6,7 @@ import {
   describe,
   expect,
   test,
-} from "@jest/globals";
+} from "vitest";
 import {
   db,
   games,

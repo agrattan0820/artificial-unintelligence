@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, jest, test } from "@jest/globals";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
   cancelPendingDisconnect,
@@ -11,7 +11,7 @@ describe("disconnect grace period", () => {
   afterEach(() => {
     clearAllPendingDisconnects();
     delete process.env.DISCONNECT_GRACE_MS;
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test("defaults to a short reconnect window", () => {
@@ -24,7 +24,7 @@ describe("disconnect grace period", () => {
   });
 
   test("finalizes a disconnect after the grace period", async () => {
-    const onExpire = jest.fn(() => undefined);
+    const onExpire = vi.fn(() => undefined);
 
     schedulePendingDisconnect({
       userId: "user-1",
@@ -46,8 +46,8 @@ describe("disconnect grace period", () => {
   });
 
   test("cancels a pending disconnect when the same user reconnects", () => {
-    jest.useFakeTimers();
-    const onExpire = jest.fn(() => undefined);
+    vi.useFakeTimers();
+    const onExpire = vi.fn(() => undefined);
 
     schedulePendingDisconnect({
       userId: "user-1",
@@ -57,7 +57,7 @@ describe("disconnect grace period", () => {
     });
 
     expect(cancelPendingDisconnect("user-1", "room-1")).toBe(true);
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
     expect(onExpire).not.toHaveBeenCalled();
     expect(cancelPendingDisconnect("user-1", "room-1")).toBe(false);
   });
@@ -65,7 +65,7 @@ describe("disconnect grace period", () => {
   test("keeps an in-flight finalize cancellable until it finishes", async () => {
     let releaseFinalize: (() => void) | undefined;
     let sawCancelled = false;
-    const onExpire = jest.fn(
+    const onExpire = vi.fn(
       (isCancelled: () => boolean) =>
         new Promise<void>((resolve) => {
           releaseFinalize = () => {
@@ -97,8 +97,8 @@ describe("disconnect grace period", () => {
   });
 
   test("clears outstanding timers so shutdown does not hang", () => {
-    jest.useFakeTimers();
-    const onExpire = jest.fn(() => undefined);
+    vi.useFakeTimers();
+    const onExpire = vi.fn(() => undefined);
 
     schedulePendingDisconnect({
       userId: "user-1",
@@ -108,7 +108,7 @@ describe("disconnect grace period", () => {
     });
 
     clearAllPendingDisconnects();
-    jest.advanceTimersByTime(2_000);
+    vi.advanceTimersByTime(2_000);
     expect(onExpire).not.toHaveBeenCalled();
   });
 });
