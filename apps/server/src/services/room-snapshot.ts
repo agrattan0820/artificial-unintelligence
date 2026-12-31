@@ -68,7 +68,14 @@ export async function buildRoomSnapshot(
       questionText: current.question.text,
       player1Id: current.player1.id,
       player2Id: current.player2.id,
-      generations: [current.player1Generation, current.player2Generation],
+      generations: [current.player1Generation, current.player2Generation].map(
+        (generation) => ({
+          id: generation.id,
+          userId: generation.userId,
+          text: generation.text,
+          imageUrl: generation.imageUrl,
+        }),
+      ),
       votes: votes.map(({ user, vote }) => ({
         userId: user.id,
         generationId: vote.generationId,

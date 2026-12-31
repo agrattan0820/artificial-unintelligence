@@ -182,6 +182,12 @@ describeVoteIntegration("recordFaceOffVote", () => {
       const mid = await buildRoomSnapshot(faceOff.vote.gameId);
       if (!mid || !("faceOff" in mid)) throw new Error("Expected face-off");
       expect(mid.faceOff.generations).toHaveLength(2);
+      expect(Object.keys(mid.faceOff.generations[0] ?? {}).sort()).toEqual([
+        "id",
+        "imageUrl",
+        "text",
+        "userId",
+      ]);
       expect(mid.faceOff.votes).toHaveLength(1);
       const done = await buildRoomSnapshot(finished.gameId);
       expect(done).toMatchObject({ phase: "leaderboard", round: 3 });
