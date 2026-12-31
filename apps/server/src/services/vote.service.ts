@@ -100,16 +100,8 @@ export async function recordFaceOffVote({
       gameId,
       executor: tx,
     });
-    const existingVote = votesBefore.find((entry) => entry.user.id === userId);
-    if (existingVote) {
-      if (existingVote.vote.generationId !== generationId) {
-        throw new Error("Vote already submitted");
-      }
-      return {
-        questionVotes: votesBefore,
-        completed: votesBefore.length >= players.length - 2,
-        duplicate: true,
-      };
+    if (votesBefore.some((entry) => entry.user.id === userId)) {
+      throw new Error("Vote already submitted");
     }
 
     await tx.insert(votes).values({ userId, generationId });
@@ -175,6 +167,6 @@ export async function recordFaceOffVote({
       }
     }
 
-    return { questionVotes, completed, duplicate: false };
+    return { questionVotes, completed };
   });
 }

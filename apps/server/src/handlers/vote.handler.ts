@@ -21,7 +21,7 @@ export function voteSocketHandlers(
         return;
       }
 
-      const { questionVotes, completed, duplicate } = await recordFaceOffVote({
+      const { questionVotes, completed } = await recordFaceOffVote({
         gameId: data.gameId,
         questionId: data.questionId,
         userId,
@@ -29,19 +29,15 @@ export function voteSocketHandlers(
       });
 
       socket.emit("votedPlayers", questionVotes);
-      if (!duplicate) {
-        socket.to(gameInfo.game.roomCode).emit("votedPlayers", questionVotes);
-      }
+      socket.to(gameInfo.game.roomCode).emit("votedPlayers", questionVotes);
 
       if (completed) {
         socket.emit("serverEvent", {
           type: "NEXT",
         });
-        if (!duplicate) {
-          socket.to(gameInfo.game.roomCode).emit("serverEvent", {
-            type: "NEXT",
-          });
-        }
+        socket.to(gameInfo.game.roomCode).emit("serverEvent", {
+          type: "NEXT",
+        });
       }
     } catch (error) {
       if (error instanceof Error) handleSocketError(error, socket);
