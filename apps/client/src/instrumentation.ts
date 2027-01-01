@@ -29,16 +29,16 @@ export async function register() {
   }
 }
 
-export const onRequestError: typeof Sentry.captureRequestError = (
-  error,
-  request,
-  context,
-) => {
+export async function onRequestError(
+  error: unknown,
+  request: Parameters<typeof Sentry.captureRequestError>[1],
+  context: Parameters<typeof Sentry.captureRequestError>[2],
+) {
   Sentry.captureRequestError(error, request, context);
   if (process.env.NEXT_RUNTIME === "edge") {
-    void capturePostHogServerExceptionImmediate(error);
+    await capturePostHogServerExceptionImmediate(error);
     return;
   }
 
-  void posthogOnRequestError(error, request, context);
-};
+  await posthogOnRequestError(error, request, context);
+}

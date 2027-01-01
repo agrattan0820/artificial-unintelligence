@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { PostHog } from "posthog-node";
 
 import {
@@ -6,6 +7,7 @@ import {
 } from "./posthog-environment";
 
 const options = getPostHogInitOptions();
+const distinctIdStore = new AsyncLocalStorage<string>();
 
 export const posthog =
   options.enabled && options.key
@@ -15,26 +17,21 @@ export const posthog =
       })
     : null;
 
-let currentDistinctId: string | undefined;
-
-export function identifyPostHogUser(userId: string) {
-  currentDistinctId = userId;
+export function setPostHogUser(userId: string) {
+  distinctIdStore.enterWith(userId);
   posthog?.identify({ distinctId: userId });
 }
 
-export function capturePostHogException(error: unknown) {
+export function capturePostHogException(error: unknown, distinctId?: string) {
+  const resolvedDistinctId =
+    distinctId ??
+    distinctIdStore.getStore() ??
+    posthog?.getContext()?.distinctId;
+
   posthog?.captureException(error, {
-    ...(currentDistinctId ? { distinctId: currentDistinctId } : {}),
+    ...(resolvedDistinctId ? { distinctId: resolvedDistinctId } : {}),
     properties: {
       environment: getPostHogEnvironment(),
     },
   });
-}
-
-export async function shutdownPostHog() {
-  if (!posthog) {
-    return;
-  }
-
-  await posthog.shutdown();
 }

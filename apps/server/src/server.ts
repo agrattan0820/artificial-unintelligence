@@ -12,11 +12,7 @@ import {
   setupExpressRequestContext,
 } from "posthog-node";
 
-import {
-  capturePostHogException,
-  identifyPostHogUser,
-  posthog,
-} from "./posthog";
+import { capturePostHogException, setPostHogUser, posthog } from "./posthog";
 
 import { userRoutes } from "./routes/user.route";
 import { roomRoutes } from "./routes/room.route";
@@ -34,7 +30,7 @@ import { voteSocketHandlers } from "./handlers/vote.handler";
 import { authSocketMiddleware } from "./middleware/auth.middleware";
 import { checkUserSession } from "./services/user.service";
 import redis from "./redis";
-import { getCookieValue } from "./utils";
+import { getCookieValue, getSocketHandshakeAuth } from "./utils";
 
 export function buildServer() {
   const app: Express = express();
@@ -130,7 +126,7 @@ export function buildServer() {
       }
 
       Sentry.setUser({ id: checkDBForSession.userId });
-      identifyPostHogUser(checkDBForSession.userId);
+      setPostHogUser(checkDBForSession.userId);
 
       await redis.set(sessionToken, checkDBForSession.userId);
 
@@ -140,7 +136,7 @@ export function buildServer() {
       );
     } else {
       Sentry.setUser({ id: redisSession });
-      identifyPostHogUser(redisSession);
+      setPostHogUser(redisSession);
     }
 
     next();
@@ -167,6 +163,10 @@ export function buildServer() {
   // Socket.io events
   io.on("connection", (socket) => {
     console.log("[CONNECTION]", socket.id);
+    const socketUserId = getSocketHandshakeAuth(socket).userId;
+    if (socketUserId) {
+      setPostHogUser(socketUserId);
+    }
 
     void checkIfExistingUser(io, socket)
       .then(() => {
@@ -179,7 +179,7 @@ export function buildServer() {
       .catch((error: unknown) => {
         console.error("Failed to initialize socket connection", error);
         Sentry.captureException(error);
-        capturePostHogException(error);
+        capturePostHogException(error, getSocketHandshakeAuth(socket).userId);
       });
   });
 

@@ -19,7 +19,7 @@ export function handleSocketError(
   console.error("Socket Error: ", error);
   socket.emit("error", error.message);
   Sentry.captureException(error);
-  capturePostHogException(error);
+  capturePostHogException(error, getSocketHandshakeAuth(socket).userId);
   if (code) socket.to(code).emit("error", error.message);
 }
 

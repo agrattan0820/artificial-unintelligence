@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { PostHog } from "posthog-node";
 
 import {
@@ -8,7 +9,6 @@ import {
 } from "@ai/utils/posthog-environment";
 
 let posthogServer: PostHog | null = null;
-let currentDistinctId: string | undefined;
 
 export function getPostHogServer(): PostHog | null {
   if (!isPostHogEnabled()) {
@@ -30,36 +30,39 @@ export function getPostHogServer(): PostHog | null {
   return posthogServer;
 }
 
-export function identifyPostHogServerUser(userId: string) {
-  currentDistinctId = userId;
-  getPostHogServer()?.identify({ distinctId: userId });
-}
-
-export function resetPostHogServerUser() {
-  currentDistinctId = undefined;
+function keepAlive(promise: Promise<unknown>) {
+  try {
+    after(() => promise);
+  } catch {
+    void promise;
+  }
 }
 
 export function capturePostHogServerException(
   error: unknown,
   properties?: Record<string, unknown>,
+  distinctId?: string,
 ) {
   const client = getPostHogServer();
   if (!client) {
     return;
   }
 
-  client.captureException(error, {
-    ...(currentDistinctId ? { distinctId: currentDistinctId } : {}),
-    properties: {
-      environment: getPostHogEnvironment(),
-      ...properties,
-    },
-  });
+  keepAlive(
+    client.captureExceptionImmediate(error, {
+      ...(distinctId ? { distinctId } : {}),
+      properties: {
+        environment: getPostHogEnvironment(),
+        ...properties,
+      },
+    }),
+  );
 }
 
 export async function capturePostHogServerExceptionImmediate(
   error: unknown,
   properties?: Record<string, unknown>,
+  distinctId?: string,
 ) {
   const client = getPostHogServer();
   if (!client) {
@@ -67,7 +70,7 @@ export async function capturePostHogServerExceptionImmediate(
   }
 
   await client.captureExceptionImmediate(error, {
-    ...(currentDistinctId ? { distinctId: currentDistinctId } : {}),
+    ...(distinctId ? { distinctId } : {}),
     properties: {
       environment: getPostHogEnvironment(),
       ...properties,

@@ -51,4 +51,5 @@ export function resetPostHogUser() {
   }
 
   posthog.reset();
+  posthog.register({ environment: getPostHogInitOptions().environment });
 }
