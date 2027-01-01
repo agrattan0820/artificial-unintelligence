@@ -42,5 +42,8 @@ dist
 # Claude Code
 .claude
 
+# offline prompt evals
+packages/prompt-evals/out
+
 # Playwright
 .playwright

@@ -1,0 +1,156 @@
+{
+  "source": "packages/database/seed.ts",
+  "replaceInstructions": "These prompts are copied from the repo seed file. To refresh from production, export `SELECT id, text FROM questions ORDER BY id` and replace the `prompts` array. Each item needs a unique `id` and the exact `text` shown to players. Optional `archetype` is one of: unexpected-crossover, absurd-discovery, hypothetical-if, hidden-truth, worst-of, secret-cause, rejected-design, awkward-moment, creature, alternate-history.",
+  "prompts": [
+    {
+      "id": "seed-creature-ikea",
+      "text": "The creature hidden in IKEA",
+      "archetype": "creature"
+    },
+    {
+      "id": "seed-australia-animal",
+      "text": "The newly discovered animal in Australia",
+      "archetype": "creature"
+    },
+    {
+      "id": "seed-cancelled-toy",
+      "text": "A cancelled children's toy",
+      "archetype": "rejected-design"
+    },
+    {
+      "id": "seed-rainbow-end",
+      "text": "What's really at the end of a rainbow",
+      "archetype": "hidden-truth"
+    },
+    {
+      "id": "seed-wifi-slow",
+      "text": "What the WiFi router is doing when the internet is slow",
+      "archetype": "hidden-truth"
+    },
+    {
+      "id": "seed-ball-pit",
+      "text": "What's really in the ball pit at Chuck E. Cheese",
+      "archetype": "hidden-truth"
+    },
+    {
+      "id": "seed-ikea-nasa",
+      "text": "The cursed collaboration between IKEA and NASA",
+      "archetype": "unexpected-crossover"
+    },
+    {
+      "id": "seed-office-lotr",
+      "text": "The crossover episode between The Office and Lord of the Rings",
+      "archetype": "unexpected-crossover"
+    },
+    {
+      "id": "seed-bob-ross-crime",
+      "text": "If Bob Ross painted a crime scene",
+      "archetype": "hypothetical-if"
+    },
+    {
+      "id": "seed-dogs-internet",
+      "text": "If dogs had invented the internet",
+      "archetype": "hypothetical-if"
+    },
+    {
+      "id": "seed-hgtv-batcave",
+      "text": "If HGTV renovated the Batcave",
+      "archetype": "hypothetical-if"
+    },
+    {
+      "id": "seed-linkedin-viral",
+      "text": "The LinkedIn post that went viral for the wrong reasons",
+      "archetype": "awkward-moment"
+    },
+    {
+      "id": "seed-airbnb-worst",
+      "text": "The worst possible thing to find in your Airbnb",
+      "archetype": "worst-of"
+    },
+    {
+      "id": "seed-potluck",
+      "text": "The potluck dish no one touched",
+      "archetype": "worst-of"
+    },
+    {
+      "id": "seed-taco-bell-secret",
+      "text": "The secret menu item at Taco Bell",
+      "archetype": "secret-cause"
+    },
+    {
+      "id": "seed-airport-sushi",
+      "text": "What they're really putting in the airport sushi",
+      "archetype": "secret-cause"
+    },
+    {
+      "id": "seed-rejected-pixar",
+      "text": "The rejected Pixar movie concept",
+      "archetype": "rejected-design"
+    },
+    {
+      "id": "seed-rejected-pokemon",
+      "text": "The rejected Pokémon design",
+      "archetype": "rejected-design"
+    },
+    {
+      "id": "seed-costco-cryptid",
+      "text": "The cryptid that only appears in Costco parking lots",
+      "archetype": "creature"
+    },
+    {
+      "id": "seed-roomba-seen",
+      "text": "What your Roomba has seen",
+      "archetype": "hidden-truth"
+    },
+    {
+      "id": "seed-founding-drive-thru",
+      "text": "What the Founding Fathers would order at a drive-thru",
+      "archetype": "alternate-history"
+    },
+    {
+      "id": "seed-moon-deleted",
+      "text": "The deleted scene from the moon landing",
+      "archetype": "alternate-history"
+    },
+    {
+      "id": "seed-reply-all",
+      "text": "The office after someone hit reply-all by accident",
+      "archetype": "awkward-moment"
+    },
+    {
+      "id": "seed-bigfoot",
+      "text": "What bigfoot actually is",
+      "archetype": "hidden-truth"
+    },
+    {
+      "id": "seed-mona-lisa-today",
+      "text": "Mona Lisa in today's day and age",
+      "archetype": "alternate-history"
+    },
+    {
+      "id": "seed-new-olympic",
+      "text": "The new Olympic sport",
+      "archetype": "absurd-discovery"
+    },
+    {
+      "id": "seed-florida-man",
+      "text": "The Florida Man headline come to life",
+      "archetype": "absurd-discovery"
+    },
+    {
+      "id": "seed-sleep-paralysis",
+      "text": "Your sleep paralysis demon's side hustle",
+      "archetype": "absurd-discovery"
+    },
+    {
+      "id": "seed-hr-violation",
+      "text": "The HR violation that somehow wasn't illegal",
+      "archetype": "awkward-moment"
+    },
+    {
+      "id": "seed-evolution-gave-up",
+      "text": "The animal that evolution gave up on",
+      "archetype": "creature"
+    }
+  ]
+}
