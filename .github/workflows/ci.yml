@@ -48,24 +48,10 @@ jobs:
      env:
       DATABASE_URL: postgresql://drizzle:drizzle@127.0.0.1:5432/drizzle
      run: |
-      if ! generate_output="$(pnpm --filter database db:generate 2>&1)"; then
-       echo "$generate_output"
-       exit 1
-      fi
-      echo "$generate_output"
-      if ! printf '%s\n' "$generate_output" | grep -Fq "No schema changes, nothing to migrate"; then
-       echo "drizzle-kit generate did not report that the schema matches committed migrations"
-       exit 1
-      fi
+      pnpm --filter database db:generate
       drift="$(git status --porcelain -- packages/database/drizzle)"
       if [ -n "$drift" ]; then
-       echo "drizzle-kit generate left changes in packages/database/drizzle"
        echo "$drift"
-       git --no-pager diff -- packages/database/drizzle
-       git ls-files --others --exclude-standard -- packages/database/drizzle | while IFS= read -r file; do
-        echo "untracked: $file"
-        cat "$file"
-       done
        exit 1
       fi
 

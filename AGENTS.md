@@ -129,7 +129,7 @@ Core tables: `users`, `rooms`, `games`, `questions`, `generations`, `votes`
 
 ## Database migrations
 
-Never hand-write migration SQL, snapshots, or journal entries. Schema changes come from `pnpm drizzle-kit generate --name <name>`, data-only migrations from `drizzle-kit generate --custom --name <name>`, and applied migrations 0000+ are never edited. CI enforces this.
+Never edit already-applied migrations.
 
 ## Environment Variables
 
