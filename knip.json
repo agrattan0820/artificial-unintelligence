@@ -5,6 +5,9 @@
     ".": {
       "ignoreDependencies": ["tsconfig"]
     },
+    "apps/server": {
+      "entry": ["src/services/room-snapshot.ts"]
+    },
     "apps/client": {
       "entry": ["src/e2e/**/*.ts"],
       "project": [
