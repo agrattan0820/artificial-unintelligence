@@ -1,15 +1,19 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import { cache } from "react";
 
-const distinctIdStore = new AsyncLocalStorage<string | undefined>();
+type PostHogIdentity = {
+  distinctId?: string;
+};
+
+const getPostHogIdentity = cache((): PostHogIdentity => ({}));
 
 export function getPostHogServerDistinctId() {
-  return distinctIdStore.getStore();
+  return getPostHogIdentity().distinctId;
 }
 
 export function identifyPostHogServerUser(userId: string) {
-  distinctIdStore.enterWith(userId);
+  getPostHogIdentity().distinctId = userId;
 }
 
 export function resetPostHogServerUser() {
-  distinctIdStore.enterWith(undefined);
+  delete getPostHogIdentity().distinctId;
 }

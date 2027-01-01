@@ -12,7 +12,11 @@ import {
   setupExpressRequestContext,
 } from "posthog-node";
 
-import { capturePostHogException, setPostHogUser, posthog } from "./posthog";
+import {
+  capturePostHogException,
+  posthog,
+  runWithPostHogUser,
+} from "./posthog";
 
 import { userRoutes } from "./routes/user.route";
 import { roomRoutes } from "./routes/room.route";
@@ -126,20 +130,22 @@ export function buildServer() {
       }
 
       Sentry.setUser({ id: checkDBForSession.userId });
-      setPostHogUser(checkDBForSession.userId);
+      await runWithPostHogUser(checkDBForSession.userId, async () => {
+        await redis.set(sessionToken, checkDBForSession.userId);
 
-      await redis.set(sessionToken, checkDBForSession.userId);
-
-      await redis.expireat(
-        sessionToken,
-        Math.floor(checkDBForSession.expires.getTime() / 1000),
-      );
-    } else {
-      Sentry.setUser({ id: redisSession });
-      setPostHogUser(redisSession);
+        await redis.expireat(
+          sessionToken,
+          Math.floor(checkDBForSession.expires.getTime() / 1000),
+        );
+        next();
+      });
+      return;
     }
 
-    next();
+    Sentry.setUser({ id: redisSession });
+    runWithPostHogUser(redisSession, () => {
+      next();
+    });
   });
 
   // Websockets with socket.io
@@ -164,23 +170,28 @@ export function buildServer() {
   io.on("connection", (socket) => {
     console.log("[CONNECTION]", socket.id);
     const socketUserId = getSocketHandshakeAuth(socket).userId;
+    const startSocket = () => {
+      void checkIfExistingUser(io, socket)
+        .then(() => {
+          connectionSocketHandlers(io, socket);
+          roomSocketHandlers(io, socket);
+          gameSocketHandlers(io, socket);
+          generationSocketHandlers(io, socket);
+          voteSocketHandlers(io, socket);
+        })
+        .catch((error: unknown) => {
+          console.error("Failed to initialize socket connection", error);
+          Sentry.captureException(error);
+          capturePostHogException(error, socketUserId);
+        });
+    };
+
     if (socketUserId) {
-      setPostHogUser(socketUserId);
+      runWithPostHogUser(socketUserId, startSocket);
+      return;
     }
 
-    void checkIfExistingUser(io, socket)
-      .then(() => {
-        connectionSocketHandlers(io, socket);
-        roomSocketHandlers(io, socket);
-        gameSocketHandlers(io, socket);
-        generationSocketHandlers(io, socket);
-        voteSocketHandlers(io, socket);
-      })
-      .catch((error: unknown) => {
-        console.error("Failed to initialize socket connection", error);
-        Sentry.captureException(error);
-        capturePostHogException(error, getSocketHandshakeAuth(socket).userId);
-      });
+    startSocket();
   });
 
   // http routes

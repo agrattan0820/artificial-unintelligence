@@ -17,16 +17,17 @@ export const posthog =
       })
     : null;
 
-export function setPostHogUser(userId: string) {
-  distinctIdStore.enterWith(userId);
+export function runWithPostHogUser<T>(userId: string, fn: () => T): T {
   posthog?.identify({ distinctId: userId });
+  return distinctIdStore.run(userId, fn);
+}
+
+export function getPostHogDistinctId() {
+  return distinctIdStore.getStore();
 }
 
 export function capturePostHogException(error: unknown, distinctId?: string) {
-  const resolvedDistinctId =
-    distinctId ??
-    distinctIdStore.getStore() ??
-    posthog?.getContext()?.distinctId;
+  const resolvedDistinctId = distinctId ?? getPostHogDistinctId();
 
   posthog?.captureException(error, {
     ...(resolvedDistinctId ? { distinctId: resolvedDistinctId } : {}),
