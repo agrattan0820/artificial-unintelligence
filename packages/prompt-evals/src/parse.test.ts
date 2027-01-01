@@ -6,9 +6,13 @@ import { extractJsonValue } from "./parse.js";
 describe("JSON extraction", () => {
   test("parses a JSON object even when trailing commentary follows", () => {
     const value = extractJsonValue(
-      '{"winner":"left","rationale":"funnier"}\nThanks, that is my vote.',
+      '{"candidates":[{"text":"The creature hidden in IKEA","archetype":"creature"}]}\nThanks.',
     );
-    assert.deepEqual(value, { winner: "left", rationale: "funnier" });
+    assert.deepEqual(value, {
+      candidates: [
+        { text: "The creature hidden in IKEA", archetype: "creature" },
+      ],
+    });
   });
 
   test("parses fenced JSON and ignores braces inside strings", () => {

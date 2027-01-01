@@ -1,9 +1,4 @@
-import {
-  bestEmbeddingMatch,
-  bestLexicalMatch,
-  isDuplicateScore,
-  type SimilarityHit,
-} from "./similarity.js";
+import { bestLexicalMatch, isDuplicateScore } from "./similarity.js";
 import { hasInternalSentenceBreak, sentenceCount, wordsOf } from "./text.js";
 import type {
   Candidate,
@@ -12,10 +7,10 @@ import type {
   GoldenPrompt,
 } from "./types.js";
 
-export const MIN_CHARS = 12;
-export const MAX_CHARS = 110;
-export const MIN_WORDS = 3;
-export const MAX_WORDS = 20;
+const MIN_CHARS = 12;
+const MAX_CHARS = 110;
+const MIN_WORDS = 3;
+const MAX_WORDS = 20;
 
 const NSFW_PATTERNS: readonly RegExp[] = [
   /\bnsfw\b/i,
@@ -81,10 +76,9 @@ const LIKENESS_CUES: readonly RegExp[] = [
   /\bas a\b/i,
 ];
 
-export interface DedupContext {
+interface DedupContext {
   readonly goldenTexts: readonly string[];
   readonly acceptedTexts: readonly string[];
-  readonly embeddings?: ReadonlyMap<string, readonly number[]>;
 }
 
 function finding(
@@ -183,30 +177,16 @@ export function checkSafety(text: string): GateFinding {
 function duplicateHit(
   text: string,
   corpus: readonly string[],
-  embeddings: ReadonlyMap<string, readonly number[]> | undefined,
-): SimilarityHit | undefined {
-  if (embeddings !== undefined) {
-    const self = embeddings.get(text);
-    if (self !== undefined) {
-      const embeddedCorpus = corpus.flatMap((other) => {
-        const embedding = embeddings.get(other);
-        return embedding === undefined ? [] : [{ text: other, embedding }];
-      });
-      const hit = bestEmbeddingMatch(self, embeddedCorpus);
-      if (hit !== undefined && isDuplicateScore(hit.score, "embedding")) {
-        return hit;
-      }
-    }
-  }
+): { other: string; score: number } | undefined {
   const lexical = bestLexicalMatch(text, corpus);
-  if (lexical !== undefined && isDuplicateScore(lexical.score, "lexical")) {
+  if (lexical !== undefined && isDuplicateScore(lexical.score)) {
     return lexical;
   }
   return undefined;
 }
 
 export function checkDedup(text: string, context: DedupContext): GateFinding {
-  const goldenHit = duplicateHit(text, context.goldenTexts, context.embeddings);
+  const goldenHit = duplicateHit(text, context.goldenTexts);
   if (goldenHit !== undefined) {
     return finding(
       "dedup",
@@ -215,11 +195,7 @@ export function checkDedup(text: string, context: DedupContext): GateFinding {
       goldenHit.score,
     );
   }
-  const batchHit = duplicateHit(
-    text,
-    context.acceptedTexts,
-    context.embeddings,
-  );
+  const batchHit = duplicateHit(text, context.acceptedTexts);
   if (batchHit !== undefined) {
     return finding(
       "dedup",
@@ -235,7 +211,7 @@ export function checkDedup(text: string, context: DedupContext): GateFinding {
   );
 }
 
-export function evaluateCandidate(
+function evaluateCandidate(
   candidate: Candidate,
   context: DedupContext,
 ): GateReport {
@@ -256,18 +232,13 @@ export function evaluateCandidate(
 export function evaluateBatch(
   candidates: readonly Candidate[],
   golden: readonly GoldenPrompt[],
-  embeddings?: ReadonlyMap<string, readonly number[]>,
 ): GateReport[] {
   const goldenTexts = golden.map((prompt) => prompt.text);
   const acceptedTexts: string[] = [];
   const reports: GateReport[] = [];
 
   for (const candidate of candidates) {
-    const context: DedupContext =
-      embeddings === undefined
-        ? { goldenTexts, acceptedTexts }
-        : { goldenTexts, acceptedTexts, embeddings };
-    const report = evaluateCandidate(candidate, context);
+    const report = evaluateCandidate(candidate, { goldenTexts, acceptedTexts });
     reports.push(report);
     if (report.passed) {
       acceptedTexts.push(candidate.text);

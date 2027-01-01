@@ -1,9 +1,8 @@
 import { normalizeText } from "./text.js";
 
-export const LEXICAL_DUPLICATE_THRESHOLD = 0.82;
-export const EMBEDDING_DUPLICATE_THRESHOLD = 0.92;
+const LEXICAL_DUPLICATE_THRESHOLD = 0.82;
 
-export function characterTrigrams(text: string): Set<string> {
+function characterTrigrams(text: string): Set<string> {
   const normalized = `  ${normalizeText(text)}  `;
   const grams = new Set<string>();
   if (normalized.trim() === "") {
@@ -15,10 +14,7 @@ export function characterTrigrams(text: string): Set<string> {
   return grams;
 }
 
-export function jaccardSimilarity(
-  left: Set<string>,
-  right: Set<string>,
-): number {
+function jaccardSimilarity(left: Set<string>, right: Set<string>): number {
   if (left.size === 0 && right.size === 0) {
     return 1;
   }
@@ -32,7 +28,7 @@ export function jaccardSimilarity(
   return union === 0 ? 0 : intersection / union;
 }
 
-export function levenshteinDistance(left: string, right: string): number {
+function levenshteinDistance(left: string, right: string): number {
   if (left === right) {
     return 0;
   }
@@ -68,7 +64,7 @@ export function levenshteinDistance(left: string, right: string): number {
   return previous[right.length] ?? 0;
 }
 
-export function normalizedEditSimilarity(left: string, right: string): number {
+function normalizedEditSimilarity(left: string, right: string): number {
   const a = normalizeText(left);
   const b = normalizeText(right);
   const maxLen = Math.max(a.length, b.length);
@@ -78,43 +74,19 @@ export function normalizedEditSimilarity(left: string, right: string): number {
   return 1 - levenshteinDistance(a, b) / maxLen;
 }
 
-export function trigramJaccard(left: string, right: string): number {
+function trigramJaccard(left: string, right: string): number {
   return jaccardSimilarity(characterTrigrams(left), characterTrigrams(right));
 }
 
-export function lexicalSimilarity(left: string, right: string): number {
+function lexicalSimilarity(left: string, right: string): number {
   const jaccard = trigramJaccard(left, right);
   const edit = normalizedEditSimilarity(left, right);
   return Math.max(jaccard, edit, 0.5 * jaccard + 0.5 * edit);
 }
 
-export function cosineSimilarity(
-  left: readonly number[],
-  right: readonly number[],
-): number {
-  if (left.length === 0 || left.length !== right.length) {
-    return 0;
-  }
-  let dot = 0;
-  let leftNorm = 0;
-  let rightNorm = 0;
-  for (let i = 0; i < left.length; i += 1) {
-    const a = left[i] ?? 0;
-    const b = right[i] ?? 0;
-    dot += a * b;
-    leftNorm += a * a;
-    rightNorm += b * b;
-  }
-  if (leftNorm === 0 || rightNorm === 0) {
-    return 0;
-  }
-  return dot / (Math.sqrt(leftNorm) * Math.sqrt(rightNorm));
-}
-
 export interface SimilarityHit {
   readonly other: string;
   readonly score: number;
-  readonly method: "lexical" | "embedding";
 }
 
 export function bestLexicalMatch(
@@ -125,31 +97,12 @@ export function bestLexicalMatch(
   for (const other of corpus) {
     const score = lexicalSimilarity(text, other);
     if (best === undefined || score > best.score) {
-      best = { other, score, method: "lexical" };
+      best = { other, score };
     }
   }
   return best;
 }
 
-export function bestEmbeddingMatch(
-  embedding: readonly number[],
-  corpus: readonly { text: string; embedding: readonly number[] }[],
-): SimilarityHit | undefined {
-  let best: SimilarityHit | undefined;
-  for (const other of corpus) {
-    const score = cosineSimilarity(embedding, other.embedding);
-    if (best === undefined || score > best.score) {
-      best = { other: other.text, score, method: "embedding" };
-    }
-  }
-  return best;
-}
-
-export function isDuplicateScore(
-  score: number,
-  method: "lexical" | "embedding",
-): boolean {
-  return method === "embedding"
-    ? score >= EMBEDDING_DUPLICATE_THRESHOLD
-    : score >= LEXICAL_DUPLICATE_THRESHOLD;
+export function isDuplicateScore(score: number): boolean {
+  return score >= LEXICAL_DUPLICATE_THRESHOLD;
 }
