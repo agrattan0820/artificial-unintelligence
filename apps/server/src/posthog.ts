@@ -18,8 +18,14 @@ export const posthog =
     : null;
 
 export function runWithPostHogUser<T>(userId: string, fn: () => T): T {
-  posthog?.identify({ distinctId: userId });
-  return distinctIdStore.run(userId, fn);
+  const runInIdentityScope = () => distinctIdStore.run(userId, fn);
+
+  if (!posthog) {
+    return runInIdentityScope();
+  }
+
+  posthog.identify({ distinctId: userId });
+  return posthog.withContext({ distinctId: userId }, runInIdentityScope);
 }
 
 export function getPostHogDistinctId() {
