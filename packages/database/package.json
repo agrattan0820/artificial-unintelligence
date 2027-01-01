@@ -11,6 +11,7 @@
     "dev": "tsc --watch",
     "lint": "prettier . --check --experimental-cli && eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
     "db:migrate:run": "tsx --env-file-if-exists=.env migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env seed.ts"
   },

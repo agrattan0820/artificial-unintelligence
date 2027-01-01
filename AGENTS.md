@@ -127,6 +127,10 @@ Core tables: `users`, `rooms`, `games`, `questions`, `generations`, `votes`
 - Players submit generations (AI images) for questions
 - Other players vote on generations in face-offs
 
+## Database migrations
+
+Never edit already-applied migrations.
+
 ## Environment Variables
 
 **Server (.env):**
