@@ -24,7 +24,7 @@ import { cn } from "@ai/utils/cn";
 import type { Session } from "next-auth";
 import Menu from "@ai/components/menu";
 import useIsMounted from "@ai/utils/hooks/use-is-mounted";
-import * as Sentry from "@sentry/nextjs";
+import { captureException } from "@ai/utils/report-error";
 
 // ! ----------> TYPES <----------
 
@@ -99,7 +99,7 @@ export default function Game({ gameInfo, session }: GameProps) {
     try {
       setHostId(parseRoomInfo(payload).hostId);
     } catch (error) {
-      Sentry.captureException(error);
+      captureException(error);
     }
   };
 
@@ -124,7 +124,7 @@ export default function Game({ gameInfo, session }: GameProps) {
       try {
         send(parseServerEvent(event));
       } catch (error) {
-        Sentry.captureException(error);
+        captureException(error);
       }
     },
     [send],
@@ -135,7 +135,7 @@ export default function Game({ gameInfo, session }: GameProps) {
     try {
       setSubmittedPlayerIds(new Set(parseSubmittedPlayers(players)));
     } catch (error) {
-      Sentry.captureException(error);
+      captureException(error);
     }
   };
 
@@ -169,7 +169,7 @@ export default function Game({ gameInfo, session }: GameProps) {
     try {
       setVotedPlayers(parseUserVoteList(votes));
     } catch (error) {
-      Sentry.captureException(error);
+      captureException(error);
     }
   };
 
@@ -183,7 +183,7 @@ export default function Game({ gameInfo, session }: GameProps) {
           `/room/${gameInfo.game.roomCode}/game/${String(nextGameId)}`,
         );
       } catch (error) {
-        Sentry.captureException(error);
+        captureException(error);
       }
     },
     [gameInfo.game.roomCode, router, send],

@@ -71,7 +71,7 @@ Once 3 rounds have been completed, all points are tallied up from the votes the 
 
 ## Dev Tutorial
 
-1. Configure your environment variables (`.env` for the server folder and `.env.local` for the client folder):
+1. Configure your environment variables (`.env` for the server folder and `.env.local` for the client folder). Copy `apps/server/.env.example` and `apps/client/.env.example` as a starting point:
    1. Server:
       1. `PORT` - port the HTTP server runs on
       2. `DATABASE_URL` - connection string to your PostgreSQL database
@@ -79,6 +79,28 @@ Once 3 rounds have been completed, all points are tallied up from the votes the 
    1. Client:
       1. `NEXT_PUBLIC_API_URL` - URL to the running API (ex. <http://localhost:8080>)
       2. `OPENAI_API_KEY` - authorization key for the OpenAI API
+
+### Error tracking
+
+Sentry and PostHog both report errors from real deploys only. Local, CI, test, and sandbox runs stay off even if a key is present.
+
+PostHog is error-tracking only: exception autocapture is on, while pageviews, interaction autocapture, and session replay stay off.
+
+Set these on Vercel Production and Preview:
+
+- `NEXT_PUBLIC_POSTHOG_KEY` - PostHog project token
+- `NEXT_PUBLIC_POSTHOG_HOST` - ingest host, usually `https://us.i.posthog.com`
+- `POSTHOG_API_KEY` - service account key with error tracking write access, used to upload source maps
+- `POSTHOG_PROJECT_ID` - PostHog project ID
+- `POSTHOG_HOST` - API host for source map upload, usually `https://us.posthog.com`
+
+Set these on Railway production and dev:
+
+- `POSTHOG_KEY` - PostHog project token
+- `POSTHOG_HOST` - ingest host, usually `https://us.i.posthog.com`
+- `POSTHOG_API_KEY` and `POSTHOG_PROJECT_ID` - used during the Railway build to inject and upload server source maps
+
+`POSTHOG_ENABLED=false` is the kill switch. `POSTHOG_ENVIRONMENT` can override the default `vercel-production` / `vercel-preview` / `railway-<env>` tags.
 
 2. Install the packages in both the client and server directories:
 

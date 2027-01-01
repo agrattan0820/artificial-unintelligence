@@ -1,5 +1,15 @@
-import { captureException } from "@sentry/nextjs";
 import type { LoggerInstance } from "next-auth";
+
+import { captureException as captureServerException } from "@ai/utils/report-error-server";
+
+function captureException(
+  exception: unknown,
+  captureContext?: {
+    tags?: Record<string, string>;
+  },
+) {
+  captureServerException(exception, captureContext?.tags);
+}
 
 type CaptureException = (
   exception: unknown,

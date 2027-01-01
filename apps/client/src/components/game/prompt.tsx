@@ -8,7 +8,7 @@ import toast from "react-hot-toast";
 import { FiHelpCircle, FiX } from "react-icons/fi";
 import useSound from "use-sound";
 import type { Session } from "next-auth";
-import { captureException } from "@sentry/nextjs";
+import { captureException } from "@ai/utils/report-error";
 import {
   getImageGenerationRateLimitMessage,
   isImageGenerationRateLimitError,

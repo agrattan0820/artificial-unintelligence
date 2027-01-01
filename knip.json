@@ -13,6 +13,10 @@
         "!src/e2e/**!"
       ]
     },
+    "apps/server": {
+      "entry": ["src/upload-posthog-sourcemaps.ts"],
+      "ignoreDependencies": ["hog"]
+    },
     "packages/database": {
       "entry": ["migrate.ts!", "seed.ts!"]
     }

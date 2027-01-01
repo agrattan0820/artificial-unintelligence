@@ -1,9 +1,11 @@
-// This file configures the initialization of Sentry on the client.
-// The config you add here will be used whenever a users loads a page in their browser.
+// This file configures Sentry and PostHog on the client.
+// The config you add here will be used whenever a user loads a page in their browser.
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
+// https://posthog.com/docs/error-tracking/installation/nextjs
 
 import * as Sentry from "@sentry/nextjs";
 import { getSentryInitOptions } from "@ai/utils/sentry-environment";
+import { initPostHogBrowser } from "@ai/utils/posthog-browser";
 
 const sentry = getSentryInitOptions();
 
@@ -48,5 +50,7 @@ Sentry.init({
   // You can remove this option if you're not planning to use the Sentry Session Replay feature:
   integrations: [Sentry.replayIntegration()],
 });
+
+initPostHogBrowser();
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

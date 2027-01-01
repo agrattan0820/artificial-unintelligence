@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { FiX } from "react-icons/fi";
 import type { Session } from "next-auth";
 import { signOut } from "next-auth/react";
-import * as Sentry from "@sentry/nextjs";
+import { captureException, setUser } from "@ai/utils/report-error";
 import { deleteUser } from "@ai/utils/queries";
 import toast from "react-hot-toast";
 import useIsMounted from "@ai/utils/hooks/use-is-mounted";
@@ -20,18 +20,18 @@ export default function AccountContent({ session }: { session: Session }) {
     if (isMounted) {
       window.localStorage.removeItem("existing-user");
     }
-    Sentry.setUser(null);
+    setUser(null);
     void signOut();
   };
 
   const handleDeleteAccount = async () => {
     try {
       await deleteUser(session.user.id);
-      Sentry.setUser(null);
+      setUser(null);
       await signOut();
     } catch (error) {
       toast.error("Unable to delete your account");
-      Sentry.captureException(error);
+      captureException(error);
     }
   };
 

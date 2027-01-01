@@ -7,6 +7,16 @@ import morgan from "morgan";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import * as Sentry from "@sentry/node";
+import {
+  setupExpressErrorHandler,
+  setupExpressRequestContext,
+} from "posthog-node";
+
+import {
+  capturePostHogException,
+  identifyPostHogUser,
+  posthog,
+} from "./posthog";
 
 import { userRoutes } from "./routes/user.route";
 import { roomRoutes } from "./routes/room.route";
@@ -31,6 +41,9 @@ export function buildServer() {
   const server = createServer(app);
 
   // Express middleware
+  if (posthog) {
+    setupExpressRequestContext(posthog, app);
+  }
   app.use(express.json());
   app.use(
     cors({
@@ -107,6 +120,7 @@ export function buildServer() {
         checkDBForSession = await checkUserSession({ sessionToken });
       } catch (error) {
         Sentry.captureException(error);
+        capturePostHogException(error);
         res.status(500).send("Internal server error");
         return;
       }
@@ -116,6 +130,7 @@ export function buildServer() {
       }
 
       Sentry.setUser({ id: checkDBForSession.userId });
+      identifyPostHogUser(checkDBForSession.userId);
 
       await redis.set(sessionToken, checkDBForSession.userId);
 
@@ -125,6 +140,7 @@ export function buildServer() {
       );
     } else {
       Sentry.setUser({ id: redisSession });
+      identifyPostHogUser(redisSession);
     }
 
     next();
@@ -162,6 +178,8 @@ export function buildServer() {
       })
       .catch((error: unknown) => {
         console.error("Failed to initialize socket connection", error);
+        Sentry.captureException(error);
+        capturePostHogException(error);
       });
   });
 
@@ -179,6 +197,9 @@ export function buildServer() {
 
   // Error handlers
   Sentry.setupExpressErrorHandler(app);
+  if (posthog) {
+    setupExpressErrorHandler(posthog, app);
+  }
   const expressErrorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     if (res.headersSent) {
       next(err);
