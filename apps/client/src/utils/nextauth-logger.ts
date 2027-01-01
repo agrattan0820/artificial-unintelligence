@@ -1,22 +1,8 @@
 import type { LoggerInstance } from "next-auth";
 
-import { captureException as captureServerException } from "@ai/utils/report-error-server";
+import { captureException } from "@ai/utils/report-error-server";
 
-function captureException(
-  exception: unknown,
-  captureContext?: {
-    tags?: Record<string, string>;
-  },
-) {
-  captureServerException(exception, captureContext?.tags);
-}
-
-type CaptureException = (
-  exception: unknown,
-  captureContext?: {
-    tags?: Record<string, string>;
-  },
-) => unknown;
+type CaptureException = typeof captureException;
 
 export const TRANSIENT_NEXTAUTH_ERROR_CODES = new Set(["CLIENT_FETCH_ERROR"]);
 
@@ -53,9 +39,7 @@ export function createNextAuthLogger(
         return;
       }
 
-      reportException(toCaptureValue(metadata), {
-        tags: { code },
-      });
+      reportException(toCaptureValue(metadata), { code });
     },
   };
 }

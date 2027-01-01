@@ -5,9 +5,7 @@
  */
 export type PostHogEnv = {
   POSTHOG_KEY?: string | undefined;
-  POSTHOG_PROJECT_TOKEN?: string | undefined;
   NEXT_PUBLIC_POSTHOG_KEY?: string | undefined;
-  NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?: string | undefined;
   POSTHOG_HOST?: string | undefined;
   NEXT_PUBLIC_POSTHOG_HOST?: string | undefined;
   POSTHOG_ENABLED?: string | undefined;
@@ -45,18 +43,8 @@ function readRuntimeEnv(): PostHogEnv {
   assignEnvValue(env, "POSTHOG_KEY", process.env.POSTHOG_KEY);
   assignEnvValue(
     env,
-    "POSTHOG_PROJECT_TOKEN",
-    process.env.POSTHOG_PROJECT_TOKEN,
-  );
-  assignEnvValue(
-    env,
     "NEXT_PUBLIC_POSTHOG_KEY",
     process.env.NEXT_PUBLIC_POSTHOG_KEY,
-  );
-  assignEnvValue(
-    env,
-    "NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN",
-    process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN,
   );
   assignEnvValue(env, "POSTHOG_HOST", process.env.POSTHOG_HOST);
   assignEnvValue(
@@ -118,12 +106,7 @@ function readRuntimeEnv(): PostHogEnv {
 export function getPostHogKey(
   env: PostHogEnv = readRuntimeEnv(),
 ): string | undefined {
-  return firstDefined(
-    env.NEXT_PUBLIC_POSTHOG_KEY,
-    env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN,
-    env.POSTHOG_KEY,
-    env.POSTHOG_PROJECT_TOKEN,
-  );
+  return firstDefined(env.NEXT_PUBLIC_POSTHOG_KEY, env.POSTHOG_KEY);
 }
 
 export function getPostHogHost(env: PostHogEnv = readRuntimeEnv()): string {

@@ -76,7 +76,7 @@ describe("client PostHog environment gating", () => {
 
     expect(
       getPostHogInitOptions({
-        NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "phc_test_client",
+        NEXT_PUBLIC_POSTHOG_KEY: "phc_test_client",
         NODE_ENV: "production",
         NEXT_PUBLIC_VERCEL_ENV: "preview",
       }),

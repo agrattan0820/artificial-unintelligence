@@ -1,6 +1,5 @@
 export type PostHogEnv = {
   POSTHOG_KEY?: string | undefined;
-  POSTHOG_PROJECT_TOKEN?: string | undefined;
   POSTHOG_HOST?: string | undefined;
   POSTHOG_ENABLED?: string | undefined;
   POSTHOG_ENVIRONMENT?: string | undefined;
@@ -12,12 +11,6 @@ export type PostHogEnv = {
 };
 
 export const DEFAULT_POSTHOG_INGEST_HOST = "https://us.i.posthog.com";
-
-function firstDefined(
-  ...values: Array<string | undefined>
-): string | undefined {
-  return values.find((value) => value !== undefined && value !== "");
-}
 
 function assignEnvValue(
   env: PostHogEnv,
@@ -33,11 +26,6 @@ function readRuntimeEnv(): PostHogEnv {
   const env: PostHogEnv = {};
 
   assignEnvValue(env, "POSTHOG_KEY", process.env.POSTHOG_KEY);
-  assignEnvValue(
-    env,
-    "POSTHOG_PROJECT_TOKEN",
-    process.env.POSTHOG_PROJECT_TOKEN,
-  );
   assignEnvValue(env, "POSTHOG_HOST", process.env.POSTHOG_HOST);
   assignEnvValue(env, "POSTHOG_ENABLED", process.env.POSTHOG_ENABLED);
   assignEnvValue(env, "POSTHOG_ENVIRONMENT", process.env.POSTHOG_ENVIRONMENT);
@@ -61,7 +49,7 @@ function railwayEnvironmentName(env: PostHogEnv): string | undefined {
 export function getPostHogKey(
   env: PostHogEnv = readRuntimeEnv(),
 ): string | undefined {
-  return firstDefined(env.POSTHOG_KEY, env.POSTHOG_PROJECT_TOKEN);
+  return env.POSTHOG_KEY === "" ? undefined : env.POSTHOG_KEY;
 }
 
 export function getPostHogHost(env: PostHogEnv = readRuntimeEnv()): string {

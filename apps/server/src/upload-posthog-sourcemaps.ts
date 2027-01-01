@@ -9,14 +9,9 @@ function isRailwayDeploy() {
 }
 
 function hogEnv() {
-  const apiKey =
-    process.env.HOG_PERSONAL_API_KEY ?? process.env.POSTHOG_API_KEY ?? "";
-  const projectId =
-    process.env.HOG_PROJECT_ID ?? process.env.POSTHOG_PROJECT_ID ?? "";
-  const host =
-    process.env.HOG_HOST ??
-    process.env.POSTHOG_HOST ??
-    "https://us.posthog.com";
+  const apiKey = process.env.POSTHOG_API_KEY ?? "";
+  const projectId = process.env.POSTHOG_PROJECT_ID ?? "";
+  const host = process.env.POSTHOG_HOST ?? "https://us.posthog.com";
 
   return { apiKey, projectId, host };
 }

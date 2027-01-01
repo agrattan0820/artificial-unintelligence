@@ -81,7 +81,7 @@ describe("server PostHog environment gating", () => {
 
     expect(
       getPostHogInitOptions({
-        POSTHOG_PROJECT_TOKEN: "phc_test_server",
+        POSTHOG_KEY: "phc_test_server",
         NODE_ENV: "production",
         RAILWAY_PROJECT_ID: "synthetic-project",
         RAILWAY_ENVIRONMENT_NAME: "dev",
