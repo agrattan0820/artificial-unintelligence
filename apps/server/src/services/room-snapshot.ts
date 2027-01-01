@@ -1,4 +1,5 @@
-import { ROOM_PHASES, type RoomPhase, type RoomSnapshot } from "database";
+import { eq } from "drizzle-orm";
+import { db, usersToGames, type Generation, type Vote } from "database";
 import { getGameInfo } from "./game.service";
 import {
   getFaceOffGenerations,
@@ -7,6 +8,41 @@ import {
 import { getVotesByQuestionId } from "./vote.service";
 import { getGameStateValue } from "../utils";
 import { isRecord } from "../parse";
+
+export const ROOM_PHASES = [
+  "connectingToMainframe",
+  "connectionEstablished",
+  "prompt",
+  "promptSubmitted",
+  "promptDone",
+  "faceOff",
+  "faceOffResults",
+  "nextRound",
+  "winnerLeadUp",
+  "winner",
+  "leaderboard",
+] as const;
+export type RoomPhase = (typeof ROOM_PHASES)[number];
+type RoomSnapshotBase = {
+  gameId: number;
+  players: { id: string; nickname: string; score: number }[];
+  round: number;
+  questionIdx: number;
+};
+type FaceOffSnapshot = {
+  questionId: number;
+  questionText: string;
+  player1Id: string;
+  player2Id: string;
+  generations: Pick<Generation, "id" | "userId" | "text" | "imageUrl">[];
+  votes: Pick<Vote, "userId" | "generationId">[];
+};
+
+export type RoomSnapshot = RoomSnapshotBase &
+  (
+    | { phase: Exclude<RoomPhase, "faceOff" | "faceOffResults"> }
+    | { phase: "faceOff" | "faceOffResults"; faceOff: FaceOffSnapshot }
+  );
 
 function readPhase(state: string): { phase: RoomPhase; questionIdx: number } {
   if (state === "START_GAME") {
@@ -33,12 +69,17 @@ export async function buildRoomSnapshot(
 
   const { game, players } = gameInfo;
   const { phase, questionIdx } = readPhase(game.state);
+  const scores = await db
+    .select()
+    .from(usersToGames)
+    .where(eq(usersToGames.gameId, game.id));
+  const scoreByUserId = new Map(scores.map((row) => [row.userId, row.points]));
   const base = {
     gameId: game.id,
     players: players.map((player) => ({
       id: player.id,
       nickname: player.nickname,
-      score: player.points,
+      score: scoreByUserId.get(player.id) ?? 0,
     })),
     round: game.round,
     questionIdx,

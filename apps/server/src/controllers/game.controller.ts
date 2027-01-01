@@ -4,7 +4,6 @@ import {
   getGamePageInfo,
   getLeaderboardById,
 } from "../services/game.service";
-import { buildRoomSnapshot } from "../services/room-snapshot";
 import { parsePositiveInt } from "../parse";
 
 export async function getGameInfoController(
@@ -28,14 +27,8 @@ export async function getGameInfoController(
       game: initialGameInfo.game,
       players: initialGameInfo.players,
     });
-    let snapshot: Awaited<ReturnType<typeof buildRoomSnapshot>> = null;
-    try {
-      snapshot = await buildRoomSnapshot(gameId);
-    } catch (error) {
-      console.error("Failed to build room snapshot", error);
-    }
 
-    res.status(200).send({ ...gamePageInfo, snapshot });
+    res.status(200).send(gamePageInfo);
   } catch (error) {
     next(error);
   }
