@@ -19,7 +19,7 @@ export function handleSocketError(
   console.error("Socket Error: ", error);
   socket.emit("error", error.message);
   Sentry.captureException(error);
-  capturePostHogException(error, getSocketHandshakeAuth(socket).userId);
+  capturePostHogException(error, getVerifiedSocketUserId(socket));
   if (code) socket.to(code).emit("error", error.message);
 }
 
@@ -40,6 +40,16 @@ export function parseCookie(cookieHeader: string) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+export function getVerifiedSocketUserId(socket: { data?: unknown }) {
+  if (!isRecord(socket.data)) {
+    return undefined;
+  }
+
+  return typeof socket.data.userId === "string"
+    ? socket.data.userId
+    : undefined;
 }
 
 export function getSocketHandshakeAuth(

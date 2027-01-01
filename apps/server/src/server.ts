@@ -34,7 +34,7 @@ import { voteSocketHandlers } from "./handlers/vote.handler";
 import { authSocketMiddleware } from "./middleware/auth.middleware";
 import { checkUserSession } from "./services/user.service";
 import redis from "./redis";
-import { getCookieValue, getSocketHandshakeAuth } from "./utils";
+import { getCookieValue, getVerifiedSocketUserId } from "./utils";
 
 export function buildServer() {
   const app: Express = express();
@@ -169,7 +169,7 @@ export function buildServer() {
   // Socket.io events
   io.on("connection", (socket) => {
     console.log("[CONNECTION]", socket.id);
-    const socketUserId = getSocketHandshakeAuth(socket).userId;
+    const socketUserId = getVerifiedSocketUserId(socket);
     const startSocket = () => {
       void checkIfExistingUser(io, socket)
         .then(() => {

@@ -1,10 +1,23 @@
 import * as Sentry from "@sentry/nextjs";
+import { createOnRequestError } from "@posthog/next";
 
 import {
-  capturePostHogServerExceptionImmediate,
-  getPostHogServer,
-} from "@ai/utils/posthog-server";
-import { getPostHogServerDistinctId } from "@ai/utils/posthog-server-identity";
+  getPostHogEnvironment,
+  getPostHogHost,
+  getPostHogKey,
+  isPostHogEnabled,
+} from "@ai/utils/posthog-environment";
+import { getPostHogServer } from "@ai/utils/posthog-server";
+
+const posthogKey = getPostHogKey();
+const posthogOnRequestError = createOnRequestError({
+  ...(posthogKey ? { projectToken: posthogKey } : {}),
+  host: getPostHogHost(),
+  disabled: !isPostHogEnabled(),
+  beforeCapture: () => ({
+    environment: getPostHogEnvironment(),
+  }),
+});
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
@@ -23,9 +36,5 @@ export async function onRequestError(
   context: Parameters<typeof Sentry.captureRequestError>[2],
 ) {
   Sentry.captureRequestError(error, request, context);
-  await capturePostHogServerExceptionImmediate(
-    error,
-    undefined,
-    getPostHogServerDistinctId(),
-  );
+  await posthogOnRequestError(error, request, context);
 }

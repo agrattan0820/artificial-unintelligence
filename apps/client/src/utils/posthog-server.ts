@@ -58,22 +58,3 @@ export function capturePostHogServerException(
     }),
   );
 }
-
-export async function capturePostHogServerExceptionImmediate(
-  error: unknown,
-  properties?: Record<string, unknown>,
-  distinctId?: string,
-) {
-  const client = getPostHogServer();
-  if (!client) {
-    return;
-  }
-
-  await client.captureExceptionImmediate(error, {
-    ...(distinctId ? { distinctId } : {}),
-    properties: {
-      environment: getPostHogEnvironment(),
-      ...properties,
-    },
-  });
-}

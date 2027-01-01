@@ -43,13 +43,9 @@ describe("PostHog server exception capture", () => {
     setEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test_client");
     setEnv("VERCEL_ENV", undefined);
 
-    const { capturePostHogServerExceptionImmediate, getPostHogServer } =
-      await import("./posthog-server");
+    const { getPostHogServer } = await import("./posthog-server");
 
     expect(getPostHogServer()).toBeNull();
-    await expect(
-      capturePostHogServerExceptionImmediate(new Error("local boom")),
-    ).resolves.toBeUndefined();
   });
 
   test("posts a $exception event to the PostHog host on Vercel production", async () => {
@@ -88,13 +84,13 @@ describe("PostHog server exception capture", () => {
       setEnv("E2E_TESTING", undefined);
       setEnv("POSTHOG_ENABLED", undefined);
 
-      const { capturePostHogServerExceptionImmediate } =
-        await import("./posthog-server");
-      await capturePostHogServerExceptionImmediate(
-        new Error("render failed"),
-        undefined,
-        "session-user",
-      );
+      const { getPostHogServer } = await import("./posthog-server");
+      const client = getPostHogServer();
+      expect(client).not.toBeNull();
+      await client?.captureExceptionImmediate(new Error("render failed"), {
+        distinctId: "session-user",
+        properties: { environment: "vercel-production" },
+      });
 
       expect(bodies.length).toBeGreaterThan(0);
       expect(bodies.join("\n")).toContain("$exception");

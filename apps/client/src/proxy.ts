@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { withPostHogProxy } from "@posthog/next";
 
 import { getHostOnlyAuthCookieClearHeaders } from "@ai/utils/auth-cookies";
 import { getCanonicalRedirectUrl } from "@ai/utils/canonical-host";
+import {
+  getPostHogHost,
+  getPostHogKey,
+  isPostHogEnabled,
+} from "@ai/utils/posthog-environment";
 
 function withHostOnlyAuthCookieClears(response: NextResponse) {
   for (const cookie of getHostOnlyAuthCookieClearHeaders()) {
@@ -12,7 +18,7 @@ function withHostOnlyAuthCookieClears(response: NextResponse) {
   return response;
 }
 
-export function proxy(request: NextRequest) {
+function proxy(request: NextRequest) {
   const redirectUrl = getCanonicalRedirectUrl({
     requestUrl: request.url,
     requestHost: request.headers.get("host"),
@@ -29,6 +35,15 @@ export function proxy(request: NextRequest) {
 
   return withHostOnlyAuthCookieClears(NextResponse.next());
 }
+
+const posthogKey = getPostHogKey();
+export const proxyWithPostHog = withPostHogProxy(proxy, {
+  ...(posthogKey ? { projectToken: posthogKey } : {}),
+  host: getPostHogHost(),
+  disabled: !isPostHogEnabled(),
+});
+
+export { proxyWithPostHog as proxy };
 
 export const config = {
   matcher: [
