@@ -7,6 +7,16 @@ import morgan from "morgan";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import * as Sentry from "@sentry/node";
+import {
+  setupExpressErrorHandler,
+  setupExpressRequestContext,
+} from "posthog-node";
+
+import {
+  capturePostHogException,
+  posthog,
+  runWithPostHogUser,
+} from "./posthog";
 
 import { userRoutes } from "./routes/user.route";
 import { roomRoutes } from "./routes/room.route";
@@ -24,13 +34,16 @@ import { voteSocketHandlers } from "./handlers/vote.handler";
 import { authSocketMiddleware } from "./middleware/auth.middleware";
 import { checkUserSession } from "./services/user.service";
 import redis from "./redis";
-import { getCookieValue } from "./utils";
+import { getCookieValue, getVerifiedSocketUserId } from "./utils";
 
 export function buildServer() {
   const app: Express = express();
   const server = createServer(app);
 
   // Express middleware
+  if (posthog) {
+    setupExpressRequestContext(posthog, app);
+  }
   app.use(express.json());
   app.use(
     cors({
@@ -107,6 +120,7 @@ export function buildServer() {
         checkDBForSession = await checkUserSession({ sessionToken });
       } catch (error) {
         Sentry.captureException(error);
+        capturePostHogException(error);
         res.status(500).send("Internal server error");
         return;
       }
@@ -116,18 +130,22 @@ export function buildServer() {
       }
 
       Sentry.setUser({ id: checkDBForSession.userId });
+      await runWithPostHogUser(checkDBForSession.userId, async () => {
+        await redis.set(sessionToken, checkDBForSession.userId);
 
-      await redis.set(sessionToken, checkDBForSession.userId);
-
-      await redis.expireat(
-        sessionToken,
-        Math.floor(checkDBForSession.expires.getTime() / 1000),
-      );
-    } else {
-      Sentry.setUser({ id: redisSession });
+        await redis.expireat(
+          sessionToken,
+          Math.floor(checkDBForSession.expires.getTime() / 1000),
+        );
+        next();
+      });
+      return;
     }
 
-    next();
+    Sentry.setUser({ id: redisSession });
+    runWithPostHogUser(redisSession, () => {
+      next();
+    });
   });
 
   // Websockets with socket.io
@@ -151,18 +169,29 @@ export function buildServer() {
   // Socket.io events
   io.on("connection", (socket) => {
     console.log("[CONNECTION]", socket.id);
+    const socketUserId = getVerifiedSocketUserId(socket);
+    const startSocket = () => {
+      void checkIfExistingUser(io, socket)
+        .then(() => {
+          connectionSocketHandlers(io, socket);
+          roomSocketHandlers(io, socket);
+          gameSocketHandlers(io, socket);
+          generationSocketHandlers(io, socket);
+          voteSocketHandlers(io, socket);
+        })
+        .catch((error: unknown) => {
+          console.error("Failed to initialize socket connection", error);
+          Sentry.captureException(error);
+          capturePostHogException(error, socketUserId);
+        });
+    };
 
-    void checkIfExistingUser(io, socket)
-      .then(() => {
-        connectionSocketHandlers(io, socket);
-        roomSocketHandlers(io, socket);
-        gameSocketHandlers(io, socket);
-        generationSocketHandlers(io, socket);
-        voteSocketHandlers(io, socket);
-      })
-      .catch((error: unknown) => {
-        console.error("Failed to initialize socket connection", error);
-      });
+    if (socketUserId) {
+      runWithPostHogUser(socketUserId, startSocket);
+      return;
+    }
+
+    startSocket();
   });
 
   // http routes
@@ -179,6 +208,9 @@ export function buildServer() {
 
   // Error handlers
   Sentry.setupExpressErrorHandler(app);
+  if (posthog) {
+    setupExpressErrorHandler(posthog, app);
+  }
   const expressErrorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     if (res.headersSent) {
       next(err);

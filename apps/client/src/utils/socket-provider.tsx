@@ -7,7 +7,7 @@ import { socket } from "./socket";
 import { parseSocketMessage } from "./parse";
 import { useParams } from "next/navigation";
 import type { Session } from "next-auth";
-import * as Sentry from "@sentry/nextjs";
+import { captureException } from "@ai/utils/report-error";
 
 export const SocketContext = createContext(socket);
 
@@ -26,14 +26,14 @@ export default function SocketProvider({
       console.log("Received socket message:", message);
       toast(message);
     } catch (error) {
-      Sentry.captureException(error);
+      captureException(error);
     }
   };
   const socketError = (error: unknown) => {
     try {
       console.error("Received socket error:", parseSocketMessage(error));
     } catch (parseError) {
-      Sentry.captureException(parseError);
+      captureException(parseError);
     }
     toast.error("An Error Occurred");
   };

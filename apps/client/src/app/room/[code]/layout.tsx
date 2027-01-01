@@ -3,7 +3,7 @@ import QueryProvider from "@ai/utils/query-provider";
 import SocketProvider from "@ai/utils/socket-provider";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import * as Sentry from "@sentry/nextjs";
+import { setUser } from "@ai/utils/report-error-server";
 
 export default async function RoomLayout({
   children,
@@ -14,7 +14,7 @@ export default async function RoomLayout({
     redirect("/");
   }
 
-  Sentry.setUser({
+  setUser({
     id: session.user.id,
     email: session.user.email ?? "",
     username: session.user.nickname,

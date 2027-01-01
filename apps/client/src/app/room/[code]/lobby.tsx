@@ -18,7 +18,7 @@ import UserList from "./user-list";
 import StartGame from "./start-game";
 import { SocketContext } from "@ai/utils/socket-provider";
 import Header from "@ai/components/header";
-import * as Sentry from "@sentry/nextjs";
+import { captureException } from "@ai/utils/report-error";
 
 export default function Lobby({
   roomInfo,
@@ -42,7 +42,7 @@ export default function Lobby({
       setHostId(nextRoomInfo.hostId);
       setPlayers(nextRoomInfo.players);
     } catch (error) {
-      Sentry.captureException(error);
+      captureException(error);
     }
   };
 
@@ -52,7 +52,7 @@ export default function Lobby({
         const gameId = parseGameId(gameIdValue);
         router.push(`/room/${roomInfo.code}/game/${String(gameId)}`);
       } catch (error) {
-        Sentry.captureException(error);
+        captureException(error);
       }
     },
     [roomInfo.code, router],
@@ -67,7 +67,7 @@ export default function Lobby({
     try {
       parseSocketMessage(payload);
     } catch (error) {
-      Sentry.captureException(error);
+      captureException(error);
     }
     setStartGameLoading(false);
   };

@@ -5,7 +5,7 @@ import type { GoogleProfile } from "next-auth/providers/google";
 import GoogleProvider from "next-auth/providers/google";
 import { db } from "database";
 import { myDrizzleAdapter } from "@ai/components/my-drizzle-adapter";
-import { captureMessage } from "@sentry/nextjs";
+import { captureMessage } from "@ai/utils/report-error-server";
 import { getAuthCookies, readCallbackUrlCookie } from "@ai/utils/auth-cookies";
 import { createNextAuthLogger } from "@ai/utils/nextauth-logger";
 

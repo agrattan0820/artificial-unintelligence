@@ -1,5 +1,9 @@
 import type { Server } from "socket.io";
 import { getSocketHandshakeAuth, parseCookie } from "../utils";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
 import { checkUserSession } from "../services/user.service";
 import type { ClientToServerEvents, ServerToClientEvents } from "../types";
 
@@ -36,11 +40,15 @@ export function authSocketMiddleware(
         return;
       }
 
-      if (!checkDBForSession) {
+      if (checkDBForSession?.userId !== userId) {
         next(new Error("Unauthorized"));
         return;
       }
 
+      const socketData: unknown = socket.data;
+      if (isRecord(socketData)) {
+        socketData.userId = checkDBForSession.userId;
+      }
       next();
     })().catch((error: unknown) => {
       next(error instanceof Error ? error : new Error("Internal server error"));
