@@ -11,8 +11,7 @@
     "start": "node --import ./dist/instrument.js ./dist/app.js",
     "dev": "cross-env NODE_ENV=development tsx --env-file=.env --watch src/app.ts",
     "lint": "prettier . --check --experimental-cli && eslint . --max-warnings 0",
-    "test": "vitest run",
-    "sourcemaps": "pnpm run build"
+    "test": "vitest run"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",
