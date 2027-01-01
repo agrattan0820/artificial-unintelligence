@@ -82,7 +82,7 @@ Once 3 rounds have been completed, all points are tallied up from the votes the 
 
 ### Error tracking
 
-Sentry and PostHog both report errors from real deploys only. Local, CI, test, and sandbox runs stay off even if a key is present.
+PostHog reports errors from real deploys only. Local, CI, test, and sandbox runs stay off even if a key is present.
 
 PostHog is error-tracking only: exception autocapture is on, while pageviews, interaction autocapture, and session replay stay off.
 

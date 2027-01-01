@@ -1,5 +1,3 @@
-import * as Sentry from "@sentry/nextjs";
-
 import {
   capturePostHogException,
   identifyPostHogUser,
@@ -10,7 +8,6 @@ export function captureException(
   error: unknown,
   additionalProperties?: Record<string, unknown>,
 ) {
-  Sentry.captureException(error);
   capturePostHogException(error, additionalProperties);
 }
 
@@ -21,7 +18,6 @@ export function setUser(
     username?: string;
   } | null,
 ) {
-  Sentry.setUser(user);
   if (user) {
     identifyPostHogUser(user.id);
     return;

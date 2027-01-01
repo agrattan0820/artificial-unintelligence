@@ -1,4 +1,3 @@
-import * as Sentry from "@sentry/nextjs";
 import { createOnRequestError } from "@posthog/next";
 
 import {
@@ -19,22 +18,14 @@ const posthogOnRequestError = createOnRequestError({
   }),
 });
 
-export async function register() {
+export function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    await import("../sentry.server.config");
     getPostHogServer();
-  }
-
-  if (process.env.NEXT_RUNTIME === "edge") {
-    await import("../sentry.edge.config");
   }
 }
 
 export async function onRequestError(
-  error: unknown,
-  request: Parameters<typeof Sentry.captureRequestError>[1],
-  context: Parameters<typeof Sentry.captureRequestError>[2],
+  ...args: Parameters<typeof posthogOnRequestError>
 ) {
-  Sentry.captureRequestError(error, request, context);
-  await posthogOnRequestError(error, request, context);
+  await posthogOnRequestError(...args);
 }

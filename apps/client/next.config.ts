@@ -1,5 +1,4 @@
 import { withPostHogConfig } from "@posthog/nextjs-config";
-import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 const uploadPostHogSourceMaps =
@@ -22,14 +21,6 @@ function postHogApiHost() {
 const nextConfig: NextConfig = {
   // Browser error tracking cannot read server-only flags, so forward them at build time.
   env: {
-    NEXT_PUBLIC_SENTRY_ENABLED:
-      process.env.NEXT_PUBLIC_SENTRY_ENABLED ??
-      process.env.SENTRY_ENABLED ??
-      "",
-    NEXT_PUBLIC_SENTRY_ENVIRONMENT:
-      process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ??
-      process.env.SENTRY_ENVIRONMENT ??
-      "",
     NEXT_PUBLIC_POSTHOG_ENABLED:
       process.env.NEXT_PUBLIC_POSTHOG_ENABLED ??
       process.env.POSTHOG_ENABLED ??
@@ -81,19 +72,8 @@ const nextConfig: NextConfig = {
   },
 };
 
-const sentryConfig = withSentryConfig(nextConfig, {
-  org: "alexander-grattan",
-  project: "artificial-unintelligence-client",
-  // Only print logs for uploading source maps in CI
-  // Set to `true` to suppress logs
-  silent: !process.env.CI,
-  ...(process.env.SENTRY_AUTH_TOKEN
-    ? { authToken: process.env.SENTRY_AUTH_TOKEN }
-    : {}),
-});
-
 // withPostHogConfig must be the outermost wrapper so source map upload hooks run.
-export default withPostHogConfig(sentryConfig, {
+export default withPostHogConfig(nextConfig, {
   personalApiKey: process.env.POSTHOG_API_KEY ?? "",
   projectId: process.env.POSTHOG_PROJECT_ID ?? "",
   host: postHogApiHost(),

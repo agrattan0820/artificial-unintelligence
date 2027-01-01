@@ -12,12 +12,9 @@
     "dev": "cross-env NODE_ENV=development tsx --env-file=.env --watch src/app.ts",
     "lint": "prettier . --check --experimental-cli && eslint . --max-warnings 0",
     "test": "vitest run",
-    "sourcemaps": "pnpm run build:sourcemaps && pnpm run sentry:sourcemaps",
-    "sentry:sourcemaps": "sentry-cli sourcemaps inject --org alexander-grattan --project artificial-unintelligence-server ./dist && sentry-cli sourcemaps upload --org alexander-grattan --project artificial-unintelligence-server ./dist"
+    "sourcemaps": "pnpm run build"
   },
   "dependencies": {
-    "@sentry/node": "^10.76.2",
-    "@sentry/profiling-node": "^10.76.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "database": "workspace:*",
@@ -31,7 +28,6 @@
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
-    "@sentry/cli": "^3.8.2",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",

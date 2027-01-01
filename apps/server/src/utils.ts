@@ -1,4 +1,3 @@
-import * as Sentry from "@sentry/node";
 import { capturePostHogException } from "./posthog";
 import type { Socket } from "socket.io";
 import type { ClientToServerEvents, ServerToClientEvents } from "./types";
@@ -18,7 +17,6 @@ export function handleSocketError(
 ) {
   console.error("Socket Error: ", error);
   socket.emit("error", error.message);
-  Sentry.captureException(error);
   capturePostHogException(error, getVerifiedSocketUserId(socket));
   if (code) socket.to(code).emit("error", error.message);
 }

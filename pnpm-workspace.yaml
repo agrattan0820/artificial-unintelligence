@@ -15,9 +15,6 @@ overrides:
 
 allowBuilds:
   '@parcel/watcher': true
-  '@sentry-internal/node-cpu-profiler': true
-  '@sentry/cli': true
-  '@sentry/node-cpu-profiler': true
   bufferutil: true
   core-js: false
   esbuild: true
@@ -46,8 +43,6 @@ minimumReleaseAgeExclude:
   - vite@8.4.6
 
 onlyBuiltDependencies:
-  - "@sentry-internal/node-cpu-profiler"
-  - "@sentry/cli"
   - "@tailwindcss/oxide"
   - bufferutil
   - esbuild

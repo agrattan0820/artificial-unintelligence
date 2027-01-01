@@ -6,7 +6,6 @@ import cors from "cors";
 import morgan from "morgan";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import * as Sentry from "@sentry/node";
 import {
   setupExpressErrorHandler,
   setupExpressRequestContext,
@@ -119,7 +118,6 @@ export function buildServer() {
       try {
         checkDBForSession = await checkUserSession({ sessionToken });
       } catch (error) {
-        Sentry.captureException(error);
         capturePostHogException(error);
         res.status(500).send("Internal server error");
         return;
@@ -129,7 +127,6 @@ export function buildServer() {
         return;
       }
 
-      Sentry.setUser({ id: checkDBForSession.userId });
       await runWithPostHogUser(checkDBForSession.userId, async () => {
         await redis.set(sessionToken, checkDBForSession.userId);
 
@@ -142,7 +139,6 @@ export function buildServer() {
       return;
     }
 
-    Sentry.setUser({ id: redisSession });
     runWithPostHogUser(redisSession, () => {
       next();
     });
@@ -181,7 +177,6 @@ export function buildServer() {
         })
         .catch((error: unknown) => {
           console.error("Failed to initialize socket connection", error);
-          Sentry.captureException(error);
           capturePostHogException(error, socketUserId);
         });
     };
@@ -207,7 +202,6 @@ export function buildServer() {
   generationRoutes(app);
 
   // Error handlers
-  Sentry.setupExpressErrorHandler(app);
   if (posthog) {
     setupExpressErrorHandler(posthog, app);
   }
