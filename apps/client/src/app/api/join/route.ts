@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 
 import { joinRoom } from "@ai/utils/queries";
 import { authOptions } from "@ai/pages/api/auth/[...nextauth]";
+import { flushPostHogLogs, postHogLog } from "@ai/utils/posthog-logs";
 
 export async function GET(req: Request): Promise<never> {
   const session = await getServerSession(authOptions(req));
@@ -40,6 +42,11 @@ export async function GET(req: Request): Promise<never> {
     code: roomCode,
     sessionToken: sessionToken.value,
   });
+
+  postHogLog("info", "Join room request completed", {
+    route: "/api/join",
+  });
+  after(flushPostHogLogs);
 
   redirect(`/room/${roomCode}`);
 }

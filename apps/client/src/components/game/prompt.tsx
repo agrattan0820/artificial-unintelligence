@@ -9,6 +9,7 @@ import { FiHelpCircle, FiX } from "react-icons/fi";
 import useSound from "use-sound";
 import type { Session } from "next-auth";
 import { captureException } from "@sentry/nextjs";
+import posthog from "posthog-js";
 import {
   getImageGenerationRateLimitMessage,
   isImageGenerationRateLimitError,
@@ -163,6 +164,14 @@ const Prompt = ({
         setCurrQuestionNumGenerations(
           currQuestionNumGenerations + generations.length,
         );
+
+        posthog.capture("images_generated", {
+          game_id: gameId,
+          round: currRound,
+          stage: stage === "FIRST" ? 1 : 2,
+          prompt_length: formPrompt.length,
+          is_regeneration: currQuestionNumGenerations > 0,
+        });
       } catch (error) {
         console.error("Images were unable to be generated");
         if (isImageGenerationRateLimitError(error)) {
@@ -198,6 +207,12 @@ const Prompt = ({
           "User was not defined when trying to submit a generation",
         );
       }
+
+      posthog.capture("generation_submitted", {
+        game_id: gameId,
+        round: currRound,
+        stage: stage === "FIRST" ? 1 : 2,
+      });
 
       socket.emit("generationSubmitted", {
         generationId: selectedImage === 1 ? imageOption1.id : imageOption2.id,

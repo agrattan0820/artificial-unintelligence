@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { FiCheckSquare, FiPlusSquare, FiPlay } from "react-icons/fi";
 import type { Session } from "next-auth";
 import type { User } from "database";
+import posthog from "posthog-js";
 
 import Button, { SecondaryButton } from "@ai/components/button";
 import Ellipsis from "@ai/components/ellipsis";
@@ -64,7 +65,10 @@ const StartGame = ({
           </Button>
         )}
         <SecondaryButton
-          onClick={onClick}
+          onClick={() => {
+            posthog.capture("invite_link_shared", { source: "invite_button" });
+            onClick();
+          }}
           className="flex items-center gap-2"
           disabled={roomIsFull}
         >

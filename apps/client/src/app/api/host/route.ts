@@ -1,10 +1,12 @@
 import { getServerSession } from "next-auth";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import * as Sentry from "@sentry/nextjs";
 
 import { existingHost } from "@ai/utils/queries";
 import { authOptions } from "@ai/pages/api/auth/[...nextauth]";
+import { flushPostHogLogs, postHogLog } from "@ai/utils/posthog-logs";
 
 export async function GET(req: Request): Promise<never> {
   const session = await getServerSession(authOptions(req));
@@ -38,6 +40,11 @@ export async function GET(req: Request): Promise<never> {
     nickname,
     sessionToken: sessionToken.value,
   });
+
+  postHogLog("info", "Host room request completed", {
+    route: "/api/host",
+  });
+  after(flushPostHogLogs);
 
   redirect(`/room/${roomForExistingUser.room.code}`);
 }

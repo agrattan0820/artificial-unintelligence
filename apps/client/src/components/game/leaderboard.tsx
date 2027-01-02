@@ -18,6 +18,7 @@ import { LinkButton, SecondaryButton } from "../button";
 import { SocketContext } from "@ai/utils/socket-provider";
 import { FiDownload, FiPlay } from "react-icons/fi";
 import Friend from "./friend";
+import posthog from "posthog-js";
 
 type LeaderboardProps = {
   gameInfo: GameInfo;
@@ -63,6 +64,7 @@ const Leaderboard = ({
   }
 
   const handlePlayAgainOnClick = () => {
+    posthog.capture("play_again_clicked", { game_id: gameInfo.game.id });
     socket.emit("initiatePlayAnotherGame", gameInfo.game.roomCode);
   };
 
@@ -140,7 +142,14 @@ const Leaderboard = ({
           ))}
         </motion.ol>
         <div className="mt-8 flex flex-col justify-center gap-2 sm:flex-row">
-          <LinkButton href="https://www.buymeacoffee.com/agrattan">
+          <LinkButton
+            href="https://www.buymeacoffee.com/agrattan"
+            onClick={() => {
+              posthog.capture("support_link_clicked", {
+                destination: "buymeacoffee",
+              });
+            }}
+          >
             Buy Me a Bowl of Cereal 🥣
           </LinkButton>
           {currUserIsHost && (

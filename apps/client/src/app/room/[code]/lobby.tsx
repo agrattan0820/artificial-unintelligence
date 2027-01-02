@@ -19,6 +19,7 @@ import StartGame from "./start-game";
 import { SocketContext } from "@ai/utils/socket-provider";
 import Header from "@ai/components/header";
 import * as Sentry from "@sentry/nextjs";
+import posthog from "posthog-js";
 
 export default function Lobby({
   roomInfo,
@@ -60,6 +61,7 @@ export default function Lobby({
 
   const initiateStartGame = () => {
     setStartGameLoading(true);
+    posthog.capture("game_started", { player_count: players.length });
     socket.emit("initiateGame", roomInfo.code);
   };
 

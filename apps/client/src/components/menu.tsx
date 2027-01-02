@@ -5,6 +5,7 @@ import { signOut } from "next-auth/react";
 import { useContext, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import * as Sentry from "@sentry/nextjs";
+import posthog from "posthog-js";
 
 import useClickAway from "@ai/utils/hooks/use-click-away";
 import { SocketContext } from "@ai/utils/socket-provider";
@@ -52,6 +53,8 @@ const Menu = ({ session, roomCode }: MenuProps) => {
       });
     }
     Sentry.setUser(null);
+    posthog.capture("user_signed_out", { source: "menu" });
+    posthog.reset();
     void signOut();
   };
 
