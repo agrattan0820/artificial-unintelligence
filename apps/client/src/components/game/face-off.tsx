@@ -3,6 +3,7 @@
 import { useContext, useState } from "react";
 import { motion } from "framer-motion";
 import type { Session } from "next-auth";
+import posthog from "posthog-js";
 
 import Button, { SecondaryButton } from "@ai/components/button";
 import type { ImageOption } from "./image-choice";
@@ -36,6 +37,10 @@ const FaceOff = ({
     setLoading(true);
 
     if (selectedImage && currQuestionGenerations) {
+      posthog.capture("vote_submitted", {
+        game_id: gameInfo.game.id,
+        question_id: currQuestionGenerations.question.id,
+      });
       socket.emit("voteSubmitted", {
         gameId: gameInfo.game.id,
         questionId: currQuestionGenerations.question.id,

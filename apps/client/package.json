@@ -13,6 +13,10 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/exporter-logs-otlp-http": "^0.223.3",
+    "@opentelemetry/resources": "^2.12.0",
+    "@opentelemetry/sdk-logs": "^0.223.3",
     "@sentry/nextjs": "^10.76.2",
     "@tanstack/react-query": "^5.108.9",
     "@vercel/analytics": "^1.6.1",
@@ -23,6 +27,7 @@
     "framer-motion": "^12.43.0",
     "next": "^16.5.3",
     "next-auth": "^4.24.15",
+    "posthog-js": "^1.469.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hot-toast": "^2.6.1",

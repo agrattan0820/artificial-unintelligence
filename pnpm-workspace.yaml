@@ -19,6 +19,7 @@ allowBuilds:
   '@sentry/cli': true
   '@sentry/node-cpu-profiler': true
   bufferutil: true
+  core-js: set this to true or false
   esbuild: true
   sharp: true
   unrs-resolver: true

@@ -7,6 +7,7 @@ import { FiX } from "react-icons/fi";
 import type { Session } from "next-auth";
 import { signOut } from "next-auth/react";
 import * as Sentry from "@sentry/nextjs";
+import posthog from "posthog-js";
 import { deleteUser } from "@ai/utils/queries";
 import toast from "react-hot-toast";
 import useIsMounted from "@ai/utils/hooks/use-is-mounted";
@@ -21,13 +22,17 @@ export default function AccountContent({ session }: { session: Session }) {
       window.localStorage.removeItem("existing-user");
     }
     Sentry.setUser(null);
+    posthog.capture("user_signed_out", { source: "account_page" });
+    posthog.reset();
     void signOut();
   };
 
   const handleDeleteAccount = async () => {
     try {
       await deleteUser(session.user.id);
+      posthog.capture("account_deleted");
       Sentry.setUser(null);
+      posthog.reset();
       await signOut();
     } catch (error) {
       toast.error("Unable to delete your account");

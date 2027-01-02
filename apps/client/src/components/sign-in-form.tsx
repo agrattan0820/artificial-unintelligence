@@ -7,6 +7,7 @@ import { signIn } from "next-auth/react";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { FiPlay } from "react-icons/fi";
+import posthog from "posthog-js";
 
 import Button, { LinkSecondaryButton, SecondaryButton } from "./button";
 import type { RoomInfo } from "@ai/utils/queries";
@@ -40,6 +41,11 @@ const SignInForm = ({ session, room, submitLabel, type }: SignInFormProps) => {
     setLoading(true);
     try {
       const formNickname: string = e.currentTarget.elements.nickname.value;
+
+      posthog.capture("room_entry_submitted", {
+        entry_type: type === "INVITE" ? "join" : "host",
+        is_authenticated: session !== null,
+      });
 
       if (session) {
         const origin = isMounted
@@ -138,6 +144,10 @@ export const ContinueWithGoogleButton = ({
   const onSubmit = () => {
     setLoading(true);
     try {
+      posthog.capture("google_sign_in_clicked", {
+        is_joining_room: roomCode !== undefined,
+      });
+
       const origin = isMounted
         ? window.location.origin
         : "https://www.artificialunintelligence.gg";
